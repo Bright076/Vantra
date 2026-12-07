@@ -25,18 +25,19 @@ CREATE POLICY "profiles_select_own"
   USING (auth.uid() = id);
 
 -- Users can ONLY update safe columns (NOT balance, total_earned, or role)
+-- Using OLD record to avoid recursion
 CREATE POLICY "profiles_update_safe_columns"
   ON profiles FOR UPDATE
   TO authenticated
   USING (auth.uid() = id)
   WITH CHECK (
     auth.uid() = id AND
-    -- Ensure these critical fields cannot be changed by client
-    balance = (SELECT balance FROM profiles WHERE id = auth.uid()) AND
-    total_earned = (SELECT total_earned FROM profiles WHERE id = auth.uid()) AND
-    usdt_balance = (SELECT usdt_balance FROM profiles WHERE id = auth.uid()) AND
-    points = (SELECT points FROM profiles WHERE id = auth.uid()) AND
-    role = (SELECT role FROM profiles WHERE id = auth.uid())
+    -- Ensure these critical fields cannot be changed by client (compare with OLD values)
+    balance IS NOT DISTINCT FROM (SELECT p.balance FROM profiles p WHERE p.id = NEW.id LIMIT 1) AND
+    total_earned IS NOT DISTINCT FROM (SELECT p.total_earned FROM profiles p WHERE p.id = NEW.id LIMIT 1) AND
+    usdt_balance IS NOT DISTINCT FROM (SELECT p.usdt_balance FROM profiles p WHERE p.id = NEW.id LIMIT 1) AND
+    points IS NOT DISTINCT FROM (SELECT p.points FROM profiles p WHERE p.id = NEW.id LIMIT 1) AND
+    role IS NOT DISTINCT FROM (SELECT p.role FROM profiles p WHERE p.id = NEW.id LIMIT 1)
   );
 
 COMMENT ON POLICY "profiles_update_safe_columns" ON profiles IS 

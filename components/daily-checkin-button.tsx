@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { processDailyCheckin } from '@/lib/actions/daily-checkin'
 import { Gift, Clock, Check } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import { config, formatNaira } from '@/lib/config'
 
 interface DailyCheckinButtonProps {
   lastCheckinAt: string | null
@@ -84,7 +85,7 @@ export function DailyCheckinButton({ lastCheckinAt }: DailyCheckinButtonProps) {
         ) : canCheckin ? (
           <>
             <Gift className="mr-2 h-5 w-5" />
-            Daily Check-in (+$0.50, +5 pts)
+            Daily Check-in ({formatNaira(config.DAILY_CHECKIN_REWARD)})
           </>
         ) : (
           <>
