@@ -3,7 +3,7 @@
 import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { generateReferralCode } from '@/lib/utils/referral'
-import { handleSignup } from '@/lib/actions/signup-actions'
+import { handleSignup as processSignup } from '@/lib/actions/signup-actions'
 import Link from 'next/link'
 import { User, Mail, Lock, Gift, ArrowRight } from 'lucide-react'
 
@@ -49,7 +49,7 @@ function SignupForm() {
       const newReferralCode = generateReferralCode()
 
       // Call server action to handle signup
-      const result = await handleSignup(
+      const result = await processSignup(
         email,
         password,
         username,
