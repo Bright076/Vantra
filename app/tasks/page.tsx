@@ -77,20 +77,10 @@ export default async function TasksPage() {
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           {/* Header */}
           <div className="mb-8">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Available Tasks</h1>
-                <p className="mt-2 text-gray-600 dark:text-gray-400">
-                  Complete tasks to earn Naira rewards
-                </p>
-              </div>
-              <a
-                href="/tasks/completed"
-                className="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-              >
-                Completed Tasks
-              </a>
-            </div>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Available Tasks</h1>
+            <p className="mt-2 text-gray-600 dark:text-gray-400">
+              Complete tasks to earn Naira rewards
+            </p>
           </div>
 
           <div className="space-y-8">
@@ -101,15 +91,9 @@ export default async function TasksPage() {
                 <h3 className="mb-2 text-xl font-semibold text-gray-900 dark:text-white">
                   All Tasks Completed!
                 </h3>
-                <p className="mb-4 text-gray-600 dark:text-gray-400">
-                  You've completed all available tasks. Check back later for new tasks or view your completed tasks.
+                <p className="text-gray-600 dark:text-gray-400">
+                  You've completed all available tasks. Check back later for new tasks.
                 </p>
-                <a
-                  href="/tasks/completed"
-                  className="inline-block rounded-lg bg-blue-600 px-6 py-2 text-white hover:bg-blue-700"
-                >
-                  View Completed Tasks
-                </a>
               </Card>
             )}
 

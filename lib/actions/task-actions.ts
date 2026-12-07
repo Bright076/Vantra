@@ -11,9 +11,9 @@ interface TaskActionResult {
 }
 
 /**
- * Start a task - creates a task_completion record and opens the task link
- * For ad tasks: immediately marks as completed and credits reward
- * For social tasks: marks as verifying, rewards credited after 5 minutes
+ * NEW TASK SYSTEM:
+ * - Ad tasks: Reward immediately
+ * - Social tasks: Mark as pending for 2 minutes (allow redo), then auto-credit reward and hide task
  */
 export async function startTask(taskId: string): Promise<TaskActionResult> {
   const supabase = await createClient()
@@ -32,7 +32,7 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
     // Check if user already has a completion for this task
     const { data: existingCompletion } = await supabase
       .from('task_completions')
-      .select('id, status')
+      .select('id, status, started_at')
       .eq('task_id', taskId)
       .eq('user_id', user.id)
       .maybeSingle()
@@ -43,16 +43,16 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
         return { success: false, message: 'You have already completed this task' }
       }
       
-      // If task is verifying, delete it and allow redo (user might have forgotten to complete)
-      if (existingCompletion.status === 'verifying') {
+      // If task is pending (social task within 2 minutes), allow redo by deleting it
+      if (existingCompletion.status === 'pending') {
         const { error: deleteError } = await supabase
           .from('task_completions')
           .delete()
           .eq('id', existingCompletion.id)
-          .eq('user_id', user.id) // Extra safety check
+          .eq('user_id', user.id)
         
         if (deleteError) {
-          console.error('Error deleting verifying task:', deleteError)
+          console.error('Error deleting pending task:', deleteError)
           return { success: false, message: 'Failed to reset task. Please try again.' }
         }
       }
@@ -70,7 +70,7 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
       return { success: false, message: 'Task not found' }
     }
 
-    // For ad tasks: create as completed immediately and credit reward synchronously
+    // AD TASKS: Create as completed immediately and credit reward
     if (task.type === 'ad') {
       // Get user's current balance
       const { data: profile } = await supabase
@@ -103,10 +103,10 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
 
       if (completionError) {
         console.error('Error creating task completion:', completionError)
-        return { success: false, message: 'Failed to start task' }
+        return { success: false, message: 'Failed to complete task' }
       }
 
-      // Update profile with new balance and total earned
+      // Update profile with new balance
       await supabase
         .from('profiles')
         .update({
@@ -115,7 +115,7 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
         })
         .eq('id', user.id)
 
-      // Create transaction ledger entry (idempotency protected)
+      // Create transaction ledger entry
       try {
         await supabase.from('transactions').insert({
           user_id: user.id,
@@ -127,10 +127,9 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
         })
       } catch (txError) {
         console.error('Failed to create transaction ledger:', txError)
-        // Continue - balance already updated, idempotency will prevent duplicates
       }
 
-      // Check and process referral payout (first task completion)
+      // Check and process referral payout
       await checkAndProcessReferral(user.id)
 
       revalidatePath('/tasks')
@@ -138,18 +137,18 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
 
       return {
         success: true,
-        message: 'Task completed and reward credited',
+        message: 'Task completed! Reward credited immediately.',
         completionId: completion.id,
       }
     }
 
-    // For social tasks: create as verifying
+    // SOCIAL TASKS: Create as pending (will auto-complete after 2 minutes)
     const { data: completion, error: completionError } = await supabase
       .from('task_completions')
       .insert({
         task_id: taskId,
         user_id: user.id,
-        status: 'verifying',
+        status: 'pending', // Changed from 'verifying' to 'pending'
         started_at: new Date().toISOString(),
       })
       .select()
@@ -164,7 +163,7 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
 
     return {
       success: true,
-      message: 'Task started successfully',
+      message: 'Task started! Complete the task and wait 2 minutes for reward.',
       completionId: completion.id,
     }
   } catch (error) {
@@ -174,14 +173,14 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
 }
 
 /**
- * Complete a social task after verification period
- * Called by the API route after 5 minutes
+ * Complete a social task after 2-minute pending period
+ * Called by the API route
  */
-export async function completeVerifiedTask(completionId: string): Promise<TaskActionResult> {
+export async function completePendingTask(completionId: string): Promise<TaskActionResult> {
   const supabase = await createClient()
 
   try {
-    // Get completion details with a lock to prevent race conditions
+    // Get completion details
     const { data: completion, error: completionError } = await supabase
       .from('task_completions')
       .select('*, tasks(*)')
@@ -192,21 +191,21 @@ export async function completeVerifiedTask(completionId: string): Promise<TaskAc
       return { success: false, message: 'Completion not found' }
     }
 
-    // CRITICAL: Check if already completed - prevent duplicate payments
+    // Check if already completed
     if (completion.status === 'completed' || completion.reward_credited === true) {
       return { success: true, message: 'Task already completed' }
     }
 
-    // Check if verification period has passed (5 minutes)
+    // Check if 2 minutes have passed
     const startTime = new Date(completion.started_at).getTime()
     const now = Date.now()
     const elapsedMinutes = (now - startTime) / (1000 * 60)
 
-    if (elapsedMinutes < 5) {
-      return { success: false, message: 'Verification period not complete' }
+    if (elapsedMinutes < 2) {
+      return { success: false, message: '2-minute pending period not complete' }
     }
 
-    // ATOMIC UPDATE: Mark as completed FIRST to prevent duplicate processing
+    // Mark as completed FIRST (atomic update to prevent race conditions)
     const { error: updateError } = await supabase
       .from('task_completions')
       .update({
@@ -215,9 +214,8 @@ export async function completeVerifiedTask(completionId: string): Promise<TaskAc
         reward_credited: true,
       })
       .eq('id', completionId)
-      .eq('status', 'verifying') // Only update if still verifying (prevents race condition)
+      .eq('status', 'pending') // Only update if still pending
 
-    // If update failed, task was already completed by another request
     if (updateError) {
       console.error('Task already completed or update failed:', updateError)
       return { success: true, message: 'Task already completed' }
@@ -238,7 +236,7 @@ export async function completeVerifiedTask(completionId: string): Promise<TaskAc
     const newBalance = profile.balance + rewardAmount
     const newTotalEarned = profile.total_earned + rewardAmount
 
-    // Update profile with new balance and total earned
+    // Update profile with new balance
     await supabase
       .from('profiles')
       .update({
@@ -247,7 +245,7 @@ export async function completeVerifiedTask(completionId: string): Promise<TaskAc
       })
       .eq('id', completion.user_id)
 
-    // Create transaction ledger entry (idempotency protected)
+    // Create transaction ledger entry
     try {
       await supabase.from('transactions').insert({
         user_id: completion.user_id,
@@ -259,10 +257,9 @@ export async function completeVerifiedTask(completionId: string): Promise<TaskAc
       })
     } catch (txError) {
       console.error('Failed to create transaction ledger:', txError)
-      // Continue - balance already updated, idempotency will prevent duplicates
     }
 
-    // Check and process referral payout (first task completion)
+    // Check and process referral payout
     await checkAndProcessReferral(completion.user_id)
 
     revalidatePath('/tasks')
@@ -270,7 +267,7 @@ export async function completeVerifiedTask(completionId: string): Promise<TaskAc
 
     return { success: true, message: 'Task completed and reward credited' }
   } catch (error) {
-    console.error('Error completing verified task:', error)
+    console.error('Error completing pending task:', error)
     return { success: false, message: 'An error occurred' }
   }
 }
@@ -279,21 +276,7 @@ export async function completeVerifiedTask(completionId: string): Promise<TaskAc
  * Check if this is the user's first completed task and process referral payout if applicable
  */
 async function checkAndProcessReferral(userId: string) {
-  const supabase = await createClient()
-
   try {
-    // Count completed tasks for this user
-    const { data: completions, error } = await supabase
-      .from('task_completions')
-      .select('id')
-      .eq('user_id', userId)
-      .eq('status', 'completed')
-
-    if (error) {
-      console.error('Error checking task completions:', error)
-      return
-    }
-
     // Process referral payout (function checks if requirements are met)
     await processReferralPayout(userId)
   } catch (error) {

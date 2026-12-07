@@ -22,32 +22,35 @@ export function TaskCard({ task, completion }: TaskCardProps) {
   const [showModal, setShowModal] = useState(false)
   const [loading, setLoading] = useState(false)
   const [showToast, setShowToast] = useState(false)
+  const [timeRemaining, setTimeRemaining] = useState<number | null>(null)
 
-  // Auto-refresh page after 5 minutes for verifying tasks to show completed state
+  // Calculate time remaining for pending social tasks (2 minutes)
   useEffect(() => {
-    if (completion?.status === 'verifying' && task.type === 'social') {
+    if (completion?.status === 'pending' && task.type === 'social') {
       const startTime = new Date(completion.started_at).getTime()
-      const endTime = startTime + 5 * 60 * 1000 // 5 minutes
-      const now = Date.now()
-      const remaining = endTime - now
+      const endTime = startTime + 2 * 60 * 1000 // 2 minutes
 
-      // If time already passed, refresh immediately to show completed state
-      if (remaining <= 0) {
-        router.refresh()
-        return
+      const updateTimer = () => {
+        const now = Date.now()
+        const remaining = Math.max(0, endTime - now)
+        setTimeRemaining(remaining)
+
+        // If time is up, refresh page to show reward credited and task removed
+        if (remaining === 0) {
+          setTimeout(() => {
+            router.refresh()
+          }, 1000)
+        }
       }
 
-      // Set timeout to refresh after remaining time
-      const timeout = setTimeout(() => {
-        router.refresh()
-      }, remaining)
+      updateTimer()
+      const interval = setInterval(updateTimer, 1000)
 
-      return () => clearTimeout(timeout)
+      return () => clearInterval(interval)
     }
   }, [completion?.id, completion?.status, completion?.started_at, task.type, router])
 
   const handlePerformTask = async () => {
-    // Prevent multiple clicks
     if (loading) return
     
     setLoading(true)
@@ -86,7 +89,7 @@ export function TaskCard({ task, completion }: TaskCardProps) {
       const result = await startTask(task.id)
       
       if (result.success) {
-        // Show success toast ONLY for ad tasks (instant completion)
+        // Show success toast for ad tasks (instant completion)
         if (task.type === 'ad') {
           setShowToast(true)
         }
@@ -115,8 +118,8 @@ export function TaskCard({ task, completion }: TaskCardProps) {
   const getStatusBadge = () => {
     if (!completion) return null
 
-    // Ad tasks: only show completed
-    if (task.type === 'ad' && completion.status === 'completed') {
+    // Completed tasks
+    if (completion.status === 'completed') {
       return (
         <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
           <CheckCircle2 className="mr-1 h-3 w-3" />
@@ -125,31 +128,28 @@ export function TaskCard({ task, completion }: TaskCardProps) {
       )
     }
 
-    // Social tasks
-    if (task.type === 'social') {
-      if (completion.status === 'completed') {
-        return (
-          <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-            <CheckCircle2 className="mr-1 h-3 w-3" />
-            Completed
-          </Badge>
-        )
-      }
-      if (completion.status === 'verifying') {
-        return (
-          <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">
-            <Clock className="mr-1 h-3 w-3" />
-            Pending Approval
-          </Badge>
-        )
-      }
+    // Pending social tasks (2 minutes waiting period)
+    if (completion.status === 'pending' && task.type === 'social') {
+      return (
+        <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">
+          <Clock className="mr-1 h-3 w-3" />
+          Pending
+        </Badge>
+      )
     }
 
     return null
   }
 
+  const formatTime = (ms: number) => {
+    const totalSeconds = Math.floor(ms / 1000)
+    const minutes = Math.floor(totalSeconds / 60)
+    const seconds = totalSeconds % 60
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`
+  }
+
   const isCompleted = completion?.status === 'completed'
-  const isVerifying = completion?.status === 'verifying' && task.type === 'social'
+  const isPending = completion?.status === 'pending' && task.type === 'social'
 
   return (
     <>
@@ -183,21 +183,33 @@ export function TaskCard({ task, completion }: TaskCardProps) {
                 <Trophy className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
               </div>
               <div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Earnings</p>
-                <p className="text-lg font-bold text-gray-900 dark:text-white">
-                  {formatNaira(task.reward_amount)}
+                <p className="text-sm text-gray-500 dark:text-gray-400">Type</p>
+                <p className="text-sm font-bold text-gray-900 dark:text-white">
+                  {task.type === 'ad' ? 'Ad Task' : 'Social Task'}
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Waiting for approval message - NO TIMER */}
-          {isVerifying && (
+          {/* Pending period with 2-minute countdown */}
+          {isPending && timeRemaining !== null && (
             <div className="rounded-lg bg-yellow-50 p-3 dark:bg-yellow-900/20">
-              <div className="flex items-center gap-2 text-sm text-yellow-800 dark:text-yellow-200">
-                <AlertCircle className="h-4 w-4" />
-                <span>Waiting for admin confirmation. You can redo the task if you forgot to complete it.</span>
+              <div className="flex items-center gap-2 text-sm">
+                <Clock className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
+                <div className="flex-1">
+                  <p className="font-medium text-yellow-900 dark:text-yellow-100">
+                    Waiting for verification
+                  </p>
+                  <p className="text-xs text-yellow-700 dark:text-yellow-300">
+                    {timeRemaining > 0 
+                      ? `Reward in ${formatTime(timeRemaining)}` 
+                      : 'Processing reward...'}
+                  </p>
+                </div>
               </div>
+              <p className="mt-2 text-xs text-yellow-700 dark:text-yellow-300">
+                You can redo the task if you forgot to complete it.
+              </p>
             </div>
           )}
         </CardContent>
@@ -207,7 +219,7 @@ export function TaskCard({ task, completion }: TaskCardProps) {
             onClick={() => setShowModal(true)}
             disabled={isCompleted || loading}
             className="w-full"
-            variant={isCompleted ? 'outline' : isVerifying ? 'secondary' : 'default'}
+            variant={isCompleted ? 'outline' : isPending ? 'secondary' : 'default'}
           >
             {loading ? (
               'Loading...'
@@ -216,7 +228,7 @@ export function TaskCard({ task, completion }: TaskCardProps) {
                 <CheckCircle2 className="mr-2 h-4 w-4" />
                 Completed
               </>
-            ) : isVerifying ? (
+            ) : isPending ? (
               'Redo Task'
             ) : (
               'Perform Task'
@@ -232,7 +244,7 @@ export function TaskCard({ task, completion }: TaskCardProps) {
         taskType={task.type}
       />
 
-      {/* Toast ONLY for ad tasks when manually completed */}
+      {/* Toast for ad tasks when completed */}
       {showToast && (
         <Toast
           title="Task Completed!"
