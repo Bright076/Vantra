@@ -8,8 +8,9 @@ import { ReferralStatsCard } from '@/components/referral-stats-card'
 import { DailyCheckinButton } from '@/components/daily-checkin-button'
 import { BottomNav } from '@/components/bottom-nav'
 import { NotificationBell } from '@/components/notification-bell'
-import { DollarSign, Trophy, Gift, TrendingUp, AlertCircle } from 'lucide-react'
+import { DollarSign, Trophy, Gift, TrendingUp, AlertCircle, Wallet, CreditCard } from 'lucide-react'
 import Link from 'next/link'
+import { formatNaira } from '@/lib/config'
 
 export default async function DashboardPage() {
   const userData = await getUser()
@@ -49,24 +50,24 @@ export default async function DashboardPage() {
             <NotificationBell />
           </div>
 
-          {/* Wallet Warning Banner */}
-          {!profile.wallet_address && (
+          {/* Bank Details Warning Banner */}
+          {(!profile.bank_name || !profile.account_number) && (
             <Card className="mb-6 border-2 border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20">
               <CardContent className="p-6">
                 <div className="flex items-start gap-3">
                   <AlertCircle className="h-6 w-6 flex-shrink-0 text-amber-600 dark:text-amber-400" />
                   <div className="flex-1">
                     <h3 className="font-semibold text-amber-900 dark:text-amber-100">
-                      Wallet Address Required
+                      Bank Details Required
                     </h3>
                     <p className="mt-1 text-sm text-amber-800 dark:text-amber-200">
-                      Add your USDT wallet address to be eligible for payouts.
+                      Add your bank details in Settings to be eligible for withdrawals.
                     </p>
                     <Link
                       href="/settings"
                       className="mt-3 inline-flex items-center rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
                     >
-                      Add Wallet Address →
+                      Add Bank Details →
                     </Link>
                   </div>
                 </div>
@@ -77,49 +78,46 @@ export default async function DashboardPage() {
           <div className="grid gap-6 lg:grid-cols-3">
             {/* Left Column - Main Stats */}
             <div className="space-y-6 lg:col-span-2">
-              {/* USDT Balance - Large and Prominent */}
+              {/* Balance - Large and Prominent */}
               <Card className="border-2 border-indigo-200 bg-gradient-to-br from-indigo-50 to-purple-50 dark:border-indigo-800 dark:from-indigo-950 dark:to-purple-950">
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <CardDescription className="text-indigo-600 dark:text-indigo-400">
-                      USDT Balance
+                      Available Balance
                     </CardDescription>
                     <div className="rounded-full bg-indigo-100 p-2 dark:bg-indigo-900">
-                      <DollarSign className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                      <Wallet className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
                     </div>
                   </div>
                   <CardTitle className="text-5xl font-bold text-indigo-900 dark:text-indigo-100">
-                    ${profile.usdt_balance.toFixed(2)}
+                    {formatNaira(profile.balance || 0)}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="flex items-center gap-2 text-sm text-indigo-700 dark:text-indigo-300">
                     <TrendingUp className="h-4 w-4" />
-                    <span>Available for withdrawal or tasks</span>
+                    <span>Ready for withdrawal</span>
                   </div>
                 </CardContent>
               </Card>
 
-              {/* Points Card */}
+              {/* Total Earned Card */}
               <Card>
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <div>
-                      <CardTitle className="text-2xl">Points (This Round)</CardTitle>
-                      <CardDescription>Earn points to unlock rewards</CardDescription>
+                      <CardTitle className="text-2xl">Total Earned (All-Time)</CardTitle>
+                      <CardDescription>Your lifetime earnings</CardDescription>
                     </div>
-                    <div className="rounded-full bg-yellow-100 p-3 dark:bg-yellow-900">
-                      <Trophy className="h-6 w-6 text-yellow-600 dark:text-yellow-400" />
+                    <div className="rounded-full bg-green-100 p-3 dark:bg-green-900">
+                      <Trophy className="h-6 w-6 text-green-600 dark:text-green-400" />
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <div className="flex items-baseline gap-2">
-                    <p className="text-4xl font-bold text-gray-900 dark:text-white">
-                      {profile.points}
-                    </p>
-                    <Badge variant="secondary">Points</Badge>
-                  </div>
+                  <p className="text-4xl font-bold text-gray-900 dark:text-white">
+                    {formatNaira(profile.total_earned || 0)}
+                  </p>
                 </CardContent>
               </Card>
 
@@ -133,7 +131,7 @@ export default async function DashboardPage() {
                     <div>
                       <CardTitle>Daily Check-in</CardTitle>
                       <CardDescription>
-                        Check in daily to earn $0.50 and 5 points
+                        Check in daily to earn ₦200
                       </CardDescription>
                     </div>
                   </div>
@@ -183,12 +181,12 @@ export default async function DashboardPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600 dark:text-gray-400">Total Earned</span>
-                    <span className="font-semibold">${profile.usdt_balance.toFixed(2)}</span>
+                    <span className="text-sm text-gray-600 dark:text-gray-400">Available Balance</span>
+                    <span className="font-semibold">{formatNaira(profile.balance || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600 dark:text-gray-400">Total Points</span>
-                    <span className="font-semibold">{profile.points} pts</span>
+                    <span className="text-sm text-gray-600 dark:text-gray-400">Total Earned</span>
+                    <span className="font-semibold">{formatNaira(profile.total_earned || 0)}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-gray-600 dark:text-gray-400">Referrals</span>
