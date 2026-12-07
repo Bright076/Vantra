@@ -145,7 +145,7 @@ function SignupForm() {
 
       // Success! User is created with welcome bonus
       setMessage(
-        '✓ Account created successfully! Welcome bonus of $2 and 20 points credited. Redirecting to login...'
+        '✓ Account created successfully! Welcome bonus of ₦5,000 credited. Redirecting to login...'
       )
 
       // Redirect to login after 2 seconds
@@ -185,7 +185,7 @@ function SignupForm() {
               <div className="flex items-center gap-2">
                 <Gift className="h-5 w-5 text-green-600 dark:text-green-400" />
                 <p className="text-sm font-medium text-green-900 dark:text-green-100">
-                  You were referred! Get $2 + 20 points bonus
+                  You were referred! Get ₦5,000 bonus
                 </p>
               </div>
             </div>
@@ -348,7 +348,7 @@ function SignupForm() {
               Start Earning Today
             </h1>
             <p className="mt-4 text-xl text-indigo-100">
-              Complete tasks, earn USDT, and grow your income.
+              Complete tasks, earn Naira, and grow your income.
             </p>
             
             <div className="mt-12 space-y-6">
@@ -357,7 +357,7 @@ function SignupForm() {
                   <Gift className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="font-semibold">$2 Welcome Bonus</h3>
+                  <h3 className="font-semibold">₦5,000 Welcome Bonus</h3>
                   <p className="text-sm text-indigo-100">Start earning immediately with your sign-up bonus</p>
                 </div>
               </div>
@@ -368,7 +368,7 @@ function SignupForm() {
                 </div>
                 <div>
                   <h3 className="font-semibold">Referral Rewards</h3>
-                  <p className="text-sm text-indigo-100">Earn $1 + 10 points for every friend you refer</p>
+                  <p className="text-sm text-indigo-100">Earn ₦1,000 for every friend you refer</p>
                 </div>
               </div>
 

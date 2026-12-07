@@ -6,11 +6,12 @@ import { Trophy, Medal, Award, TrendingUp } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { BottomNav } from '@/components/bottom-nav'
+import { formatNaira } from '@/lib/config'
 
 interface LeaderboardEntry {
   id: string
   username: string | null
-  points: number
+  total_earned: number
   rank: number
 }
 
@@ -27,12 +28,12 @@ export default function LeaderboardPage() {
       const { data: { user } } = await supabase.auth.getUser()
       setCurrentUserId(user?.id || null)
 
-      // Fetch top 10 users by points (exclude admins)
+      // Fetch top 10 users by total_earned (exclude admins)
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, username, email, points')
+        .select('id, username, email, total_earned')
         .eq('role', 'user')
-        .order('points', { ascending: false })
+        .order('total_earned', { ascending: false })
         .limit(10)
 
       if (error) throw error
@@ -41,7 +42,7 @@ export default function LeaderboardPage() {
       const leaderboardData: LeaderboardEntry[] = (data || []).map((entry, index) => ({
         id: entry.id,
         username: entry.username || maskEmail(entry.email),
-        points: entry.points,
+        total_earned: entry.total_earned || 0,
         rank: index + 1,
       }))
 
@@ -111,7 +112,7 @@ export default function LeaderboardPage() {
             </h1>
           </div>
           <p className="text-gray-600 dark:text-gray-400">
-            Top performers this round • Updates every 30 seconds
+            Top performers by all-time earnings • Updates every 30 seconds
           </p>
         </div>
 
@@ -146,19 +147,19 @@ export default function LeaderboardPage() {
                           )}
                         </p>
                         <p className="text-sm text-gray-500 dark:text-gray-400">
-                          {entry.points.toLocaleString()} points
+                          {formatNaira(entry.total_earned)} earned
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  {/* Points Badge */}
+                  {/* Amount Badge */}
                   <div className="text-right">
                     <Badge
                       variant="outline"
                       className="text-lg font-bold px-4 py-2"
                     >
-                      {entry.points.toLocaleString()}
+                      {formatNaira(entry.total_earned)}
                     </Badge>
                   </div>
                 </div>
@@ -190,7 +191,7 @@ export default function LeaderboardPage() {
                 🏆 Compete for the top spot!
               </h3>
               <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                Complete tasks, check in daily, and refer friends to climb the leaderboard.
+                Complete tasks, check in daily, and refer friends to climb the leaderboard and increase your earnings.
               </p>
             </div>
           </CardContent>

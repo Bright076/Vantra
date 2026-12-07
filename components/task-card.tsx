@@ -10,6 +10,7 @@ import { DollarSign, Trophy, Clock, CheckCircle2, AlertCircle } from 'lucide-rea
 import { TaskConfirmationModal } from './task-confirmation-modal'
 import { startTask } from '@/lib/actions/task-actions'
 import { useRouter } from 'next/navigation'
+import { formatNaira } from '@/lib/config'
 
 interface TaskCardProps {
   task: Task
@@ -172,7 +173,7 @@ export function TaskCard({ task, completion }: TaskCardProps) {
               <div>
                 <p className="text-sm text-gray-500 dark:text-gray-400">Reward</p>
                 <p className="text-lg font-bold text-gray-900 dark:text-white">
-                  ${task.reward_amount.toFixed(2)}
+                  {formatNaira(task.reward_amount)}
                 </p>
               </div>
             </div>
@@ -182,9 +183,9 @@ export function TaskCard({ task, completion }: TaskCardProps) {
                 <Trophy className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
               </div>
               <div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Points</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Earnings</p>
                 <p className="text-lg font-bold text-gray-900 dark:text-white">
-                  {(task.reward_amount * 10).toFixed(0)}
+                  {formatNaira(task.reward_amount)}
                 </p>
               </div>
             </div>

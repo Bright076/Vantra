@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { ReferralLinkCard } from '@/components/referral-link-card'
 import { BottomNav } from '@/components/bottom-nav'
 import { Users, DollarSign, Clock, CheckCircle2, AlertCircle } from 'lucide-react'
+import { config, formatNaira } from '@/lib/config'
 
 interface ReferralWithUser {
   id: string
@@ -112,7 +113,7 @@ export default async function ReferralsPage() {
                         How You Earn
                       </p>
                       <p className="mt-1 text-sm text-amber-800 dark:text-amber-200">
-                        You earn <strong>$1</strong> for every friend who signs up <strong>AND completes their first task</strong>. 
+                        You earn <strong>{formatNaira(config.REFERRAL_REWARD)}</strong> for every friend who signs up <strong>AND completes their first task</strong>. 
                         The reward is not paid just for signing up.
                       </p>
                     </div>
@@ -129,7 +130,7 @@ export default async function ReferralsPage() {
                     <div>
                       <p className="text-sm text-gray-600 dark:text-gray-400">Total Earned</p>
                       <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                        ${totalEarned.toFixed(2)}
+                        {formatNaira(totalEarned)}
                       </p>
                     </div>
                     <div className="rounded-full bg-green-100 p-3 dark:bg-green-900">
@@ -217,7 +218,7 @@ export default async function ReferralsPage() {
                                 Paid
                               </Badge>
                               <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
-                                ${referral.reward_amount.toFixed(2)} on{' '}
+                                {formatNaira(referral.reward_amount)} on{' '}
                                 {new Date(referral.paid_at!).toLocaleDateString()}
                               </p>
                             </>

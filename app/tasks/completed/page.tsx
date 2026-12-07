@@ -3,9 +3,10 @@ import { getUser } from '@/lib/auth/get-user'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { BottomNav } from '@/components/bottom-nav'
-import { ArrowLeft, CheckCircle2, DollarSign, Trophy, Calendar } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, DollarSign, Calendar } from 'lucide-react'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { formatNaira } from '@/lib/config'
 
 export default async function CompletedTasksPage() {
   const userData = await getUser()
@@ -77,7 +78,7 @@ export default async function CompletedTasksPage() {
           </div>
 
           {/* Stats Summary */}
-          <div className="mb-6 grid gap-4 sm:grid-cols-3">
+          <div className="mb-6 grid gap-4 sm:grid-cols-2">
             <Card>
               <CardContent className="flex items-center gap-3 p-4">
                 <div className="rounded-full bg-green-100 p-2 dark:bg-green-900">
@@ -100,26 +101,9 @@ export default async function CompletedTasksPage() {
                 <div>
                   <p className="text-sm text-gray-500 dark:text-gray-400">Total Earned</p>
                   <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                    $
-                    {completedTasks
-                      ?.reduce((sum, ct) => sum + (ct.tasks?.reward_amount || 0), 0)
-                      .toFixed(2) || '0.00'}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="flex items-center gap-3 p-4">
-                <div className="rounded-full bg-yellow-100 p-2 dark:bg-yellow-900">
-                  <Trophy className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
-                </div>
-                <div>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">Points Earned</p>
-                  <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                    {completedTasks
-                      ?.reduce((sum, ct) => sum + (ct.tasks?.reward_amount || 0) * 10, 0)
-                      .toFixed(0) || '0'}
+                    {formatNaira(
+                      completedTasks?.reduce((sum, ct) => sum + (ct.tasks?.reward_amount || 0), 0) || 0
+                    )}
                   </p>
                 </div>
               </CardContent>
@@ -178,13 +162,7 @@ export default async function CompletedTasksPage() {
                         <div className="flex items-center gap-1.5 text-sm">
                           <DollarSign className="h-4 w-4 text-green-600 dark:text-green-400" />
                           <span className="font-medium text-gray-900 dark:text-white">
-                            ${completion.tasks?.reward_amount.toFixed(2)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-sm">
-                          <Trophy className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
-                          <span className="font-medium text-gray-900 dark:text-white">
-                            {((completion.tasks?.reward_amount || 0) * 10).toFixed(0)} pts
+                            {formatNaira(completion.tasks?.reward_amount || 0)}
                           </span>
                         </div>
                       </div>

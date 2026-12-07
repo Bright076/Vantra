@@ -187,7 +187,7 @@ export default function LoginPage() {
                 <div>
                   <h3 className="font-semibold">Track Your Earnings</h3>
                   <p className="text-sm text-purple-100">
-                    Monitor your USDT balance and points in real-time
+                    Monitor your Naira balance in real-time
                   </p>
                 </div>
               </div>
