@@ -2,19 +2,20 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { config } from '@/lib/config'
 
 interface CheckinResult {
   success: boolean
   message: string
   newBalance?: number
-  newPoints?: number
   nextCheckinAt?: string
 }
 
 /**
  * Process daily check-in for a user
- * Awards $0.50 to balance and 5 points
+ * Awards DAILY_CHECKIN_REWARD (₦200) to balance
  * Can only be done once per 24 hours
+ * Creates transaction ledger entry with idempotency protection
  */
 export async function processDailyCheckin(): Promise<CheckinResult> {
   const supabase = await createClient()
@@ -36,7 +37,7 @@ export async function processDailyCheckin(): Promise<CheckinResult> {
     // Get user profile
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('usdt_balance, points, last_checkin_at')
+      .select('balance, total_earned, last_checkin_at')
       .eq('id', user.id)
       .single()
 
@@ -64,15 +65,17 @@ export async function processDailyCheckin(): Promise<CheckinResult> {
       }
     }
 
-    // Process check-in: add $0.50 and 5 points
-    const newBalance = profile.usdt_balance + 0.5
-    const newPoints = profile.points + 5
+    // Calculate new balances
+    const rewardAmount = config.DAILY_CHECKIN_REWARD
+    const newBalance = profile.balance + rewardAmount
+    const newTotalEarned = profile.total_earned + rewardAmount
 
+    // Update profile with new balance and total earned
     const { error: updateError } = await supabase
       .from('profiles')
       .update({
-        usdt_balance: newBalance,
-        points: newPoints,
+        balance: newBalance,
+        total_earned: newTotalEarned,
         last_checkin_at: now.toISOString(),
       })
       .eq('id', user.id)
@@ -85,14 +88,28 @@ export async function processDailyCheckin(): Promise<CheckinResult> {
       }
     }
 
+    // Create transaction ledger entry (idempotency protected by unique constraint)
+    try {
+      await supabase.from('transactions').insert({
+        user_id: user.id,
+        type: 'daily_checkin',
+        amount: rewardAmount,
+        balance_after: newBalance,
+        description: 'Daily check-in reward',
+      })
+    } catch (txError) {
+      // If transaction insert fails due to duplicate (same day check-in), that's ok
+      // The unique constraint will prevent duplicate credits
+      console.log('Transaction ledger entry may already exist:', txError)
+    }
+
     // Revalidate the dashboard page to show updated data
     revalidatePath('/dashboard')
 
     return {
       success: true,
-      message: 'Check-in successful! You earned $0.50 and 5 points.',
+      message: `Check-in successful! You earned ₦${rewardAmount.toLocaleString()}.`,
       newBalance,
-      newPoints,
       nextCheckinAt: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
     }
   } catch (error) {

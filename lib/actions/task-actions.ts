@@ -72,10 +72,10 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
 
     // For ad tasks: create as completed immediately and credit reward synchronously
     if (task.type === 'ad') {
-      // Get user's current balance and points
+      // Get user's current balance
       const { data: profile } = await supabase
         .from('profiles')
-        .select('usdt_balance, points')
+        .select('balance, total_earned')
         .eq('id', user.id)
         .single()
 
@@ -83,8 +83,9 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
         return { success: false, message: 'Profile not found' }
       }
 
-      const newBalance = profile.usdt_balance + task.reward_amount
-      const newPoints = profile.points + task.reward_amount * 10
+      const rewardAmount = task.reward_amount
+      const newBalance = profile.balance + rewardAmount
+      const newTotalEarned = profile.total_earned + rewardAmount
 
       // Create task completion as completed immediately
       const { data: completion, error: completionError } = await supabase
@@ -105,14 +106,29 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
         return { success: false, message: 'Failed to start task' }
       }
 
-      // Update profile with new balance and points
+      // Update profile with new balance and total earned
       await supabase
         .from('profiles')
         .update({
-          usdt_balance: newBalance,
-          points: newPoints,
+          balance: newBalance,
+          total_earned: newTotalEarned,
         })
         .eq('id', user.id)
+
+      // Create transaction ledger entry (idempotency protected)
+      try {
+        await supabase.from('transactions').insert({
+          user_id: user.id,
+          type: 'task_reward',
+          amount: rewardAmount,
+          balance_after: newBalance,
+          reference_id: completion.id,
+          description: `Reward for ad task: ${task.title}`,
+        })
+      } catch (txError) {
+        console.error('Failed to create transaction ledger:', txError)
+        // Continue - balance already updated, idempotency will prevent duplicates
+      }
 
       // Check and process referral payout (first task completion)
       await checkAndProcessReferral(user.id)
@@ -207,10 +223,10 @@ export async function completeVerifiedTask(completionId: string): Promise<TaskAc
       return { success: true, message: 'Task already completed' }
     }
 
-    // Get user's current balance and points
+    // Get user's current balance
     const { data: profile } = await supabase
       .from('profiles')
-      .select('usdt_balance, points')
+      .select('balance, total_earned')
       .eq('id', completion.user_id)
       .single()
 
@@ -219,17 +235,32 @@ export async function completeVerifiedTask(completionId: string): Promise<TaskAc
     }
 
     const rewardAmount = completion.tasks.reward_amount
-    const newBalance = profile.usdt_balance + rewardAmount
-    const newPoints = profile.points + rewardAmount * 10
+    const newBalance = profile.balance + rewardAmount
+    const newTotalEarned = profile.total_earned + rewardAmount
 
-    // Update profile with new balance and points
+    // Update profile with new balance and total earned
     await supabase
       .from('profiles')
       .update({
-        usdt_balance: newBalance,
-        points: newPoints,
+        balance: newBalance,
+        total_earned: newTotalEarned,
       })
       .eq('id', completion.user_id)
+
+    // Create transaction ledger entry (idempotency protected)
+    try {
+      await supabase.from('transactions').insert({
+        user_id: completion.user_id,
+        type: 'task_reward',
+        amount: rewardAmount,
+        balance_after: newBalance,
+        reference_id: completion.id,
+        description: `Reward for social task: ${completion.tasks.title}`,
+      })
+    } catch (txError) {
+      console.error('Failed to create transaction ledger:', txError)
+      // Continue - balance already updated, idempotency will prevent duplicates
+    }
 
     // Check and process referral payout (first task completion)
     await checkAndProcessReferral(completion.user_id)
@@ -263,10 +294,8 @@ async function checkAndProcessReferral(userId: string) {
       return
     }
 
-    // If this is the first completed task, process referral payout
-    if (completions && completions.length === 1) {
-      await processReferralPayout(userId)
-    }
+    // Process referral payout (function checks if requirements are met)
+    await processReferralPayout(userId)
   } catch (error) {
     console.error('Error in checkAndProcessReferral:', error)
   }

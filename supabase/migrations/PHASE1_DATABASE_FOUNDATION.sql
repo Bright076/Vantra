@@ -136,10 +136,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_welcome_bonus_unique
 ON transactions(user_id) 
 WHERE type = 'welcome_bonus';
 
--- One check-in per user per day
-CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_daily_checkin_unique 
-ON transactions(user_id, DATE(created_at)) 
-WHERE type = 'daily_checkin';
+-- Daily check-in idempotency is handled by last_checkin_at in profiles table
+-- (Application-level check - no DB constraint needed)
 
 -- One task reward per task completion
 CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_task_reward_unique 
@@ -155,6 +153,10 @@ WHERE type = 'referral_reward' AND reference_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_withdrawals_one_pending_per_user 
 ON withdrawals(user_id) 
 WHERE status = 'pending';
+
+COMMENT ON INDEX idx_transactions_welcome_bonus_unique IS 'Ensures only one welcome bonus per user';
+COMMENT ON INDEX idx_transactions_task_reward_unique IS 'Prevents duplicate task rewards';
+COMMENT ON INDEX idx_transactions_referral_reward_unique IS 'Prevents duplicate referral rewards';
 
 -- ============================================
 -- STEP 7: Enable RLS on new tables

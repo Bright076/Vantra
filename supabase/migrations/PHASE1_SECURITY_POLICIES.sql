@@ -15,6 +15,8 @@
 DROP POLICY IF EXISTS "profiles_update_own" ON profiles;
 DROP POLICY IF EXISTS "Users can update own profile" ON profiles;
 DROP POLICY IF EXISTS "profiles_all_authenticated" ON profiles;
+DROP POLICY IF EXISTS "profiles_select_own" ON profiles;
+DROP POLICY IF EXISTS "profiles_update_safe_columns" ON profiles;
 
 -- Users can read their own profile
 CREATE POLICY "profiles_select_own"
@@ -48,6 +50,9 @@ COMMENT ON POLICY "profiles_update_safe_columns" ON profiles IS
 DROP POLICY IF EXISTS "task_completions_update_own" ON task_completions;
 DROP POLICY IF EXISTS "Users can update own completions" ON task_completions;
 DROP POLICY IF EXISTS "task_completions_all_authenticated" ON task_completions;
+DROP POLICY IF EXISTS "task_completions_select_own" ON task_completions;
+DROP POLICY IF EXISTS "task_completions_insert_own" ON task_completions;
+DROP POLICY IF EXISTS "task_completions_delete_verifying" ON task_completions;
 
 -- Users can read their own task completions
 CREATE POLICY "task_completions_select_own"
@@ -61,8 +66,7 @@ CREATE POLICY "task_completions_insert_own"
   TO authenticated
   WITH CHECK (
     auth.uid() = user_id AND
-    status IN ('pending', 'verifying') AND
-    reward_credited = false
+    status IN ('pending', 'verifying')
   );
 
 -- Users can delete their own verifying completions (for redo functionality)
@@ -87,6 +91,7 @@ COMMENT ON POLICY "task_completions_insert_own" ON task_completions IS
 DROP POLICY IF EXISTS "referrals_insert_all" ON referrals;
 DROP POLICY IF EXISTS "Anyone can create referrals" ON referrals;
 DROP POLICY IF EXISTS "referrals_all_authenticated" ON referrals;
+DROP POLICY IF EXISTS "referrals_select_own" ON referrals;
 
 -- Users can read referrals where they are the referrer
 CREATE POLICY "referrals_select_own"
@@ -104,6 +109,9 @@ COMMENT ON POLICY "referrals_select_own" ON referrals IS
 -- STEP 4: Create RLS policies for transactions table
 -- ============================================
 
+-- Drop existing policies if any
+DROP POLICY IF EXISTS "transactions_select_own" ON transactions;
+
 -- Users can read their own transactions
 CREATE POLICY "transactions_select_own"
   ON transactions FOR SELECT
@@ -119,6 +127,10 @@ COMMENT ON POLICY "transactions_select_own" ON transactions IS
 -- ============================================
 -- STEP 5: Create RLS policies for withdrawals table
 -- ============================================
+
+-- Drop existing policies if any
+DROP POLICY IF EXISTS "withdrawals_select_own" ON withdrawals;
+DROP POLICY IF EXISTS "withdrawals_insert_own" ON withdrawals;
 
 -- Users can read their own withdrawal requests
 CREATE POLICY "withdrawals_select_own"
@@ -145,6 +157,13 @@ COMMENT ON POLICY "withdrawals_insert_own" ON withdrawals IS
 -- ============================================
 -- STEP 6: Admin policies (for admin panel)
 -- ============================================
+
+-- Drop existing admin policies if any
+DROP POLICY IF EXISTS "admin_profiles_select_all" ON profiles;
+DROP POLICY IF EXISTS "admin_task_completions_select_all" ON task_completions;
+DROP POLICY IF EXISTS "admin_transactions_select_all" ON transactions;
+DROP POLICY IF EXISTS "admin_withdrawals_select_all" ON withdrawals;
+DROP POLICY IF EXISTS "admin_withdrawals_update" ON withdrawals;
 
 -- Admin can read all profiles
 CREATE POLICY "admin_profiles_select_all"
