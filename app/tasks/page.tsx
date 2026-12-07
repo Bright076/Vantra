@@ -23,58 +23,23 @@ export default async function TasksPage() {
 
   const supabase = await createClient()
 
-  // SERVER-SIDE: Directly check and complete expired verifying tasks
-  const { data: verifyingTasks } = await supabase
-    .from('task_completions')
-    .select('id, started_at, user_id, task_id, tasks!inner(reward_amount)')
-    .eq('status', 'verifying')
-
-  // Complete expired tasks directly in the database
-  if (verifyingTasks && verifyingTasks.length > 0) {
-    const now = Date.now()
+  // SERVER-SIDE: Check and complete expired verifying tasks via API
+  // This ensures consistent completion logic and proper balance updates
+  try {
+    // Use absolute URL for fetch in server components
+    const baseUrl = process.env.VERCEL_URL 
+      ? `https://${process.env.VERCEL_URL}` 
+      : process.env.NEXT_PUBLIC_SITE_URL 
+      || 'http://localhost:3000'
     
-    for (const completion of verifyingTasks) {
-      const startTime = new Date(completion.started_at).getTime()
-      const elapsedMinutes = (now - startTime) / (1000 * 60)
-      
-      // If 5 minutes have passed, complete it
-      if (elapsedMinutes >= 5) {
-        // Get user's current balance
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('usdt_balance, points')
-          .eq('id', completion.user_id)
-          .single()
-        
-        if (profile && completion.tasks) {
-          const rewardAmount = (completion.tasks as any).reward_amount
-          const newBalance = profile.usdt_balance + rewardAmount
-          const newPoints = profile.points + rewardAmount * 10
-          
-          // Update task completion to completed
-          await supabase
-            .from('task_completions')
-            .update({
-              status: 'completed',
-              completed_at: new Date().toISOString(),
-              reward_credited: true,
-            })
-            .eq('id', completion.id)
-            .eq('status', 'verifying') // Safety check
-          
-          // Update user's balance and points
-          await supabase
-            .from('profiles')
-            .update({
-              usdt_balance: newBalance,
-              points: newPoints,
-            })
-            .eq('id', completion.user_id)
-          
-          console.log(`Completed task ${completion.id} for user ${completion.user_id}`)
-        }
-      }
-    }
+    const apiUrl = `${baseUrl}/api/tasks/check-expired`
+    
+    await fetch(apiUrl, {
+      method: 'GET',
+      cache: 'no-store',
+    })
+  } catch (error) {
+    console.error('Error checking expired tasks:', error)
   }
 
   // Fetch all active tasks

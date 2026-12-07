@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { Task, TaskCompletion } from '@/lib/types/database'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './ui/card'
 import { Button } from './ui/button'
@@ -21,51 +21,29 @@ export function TaskCard({ task, completion }: TaskCardProps) {
   const [showModal, setShowModal] = useState(false)
   const [loading, setLoading] = useState(false)
   const [showToast, setShowToast] = useState(false)
-  const completionAttempted = useRef(false) // Track if we already tried to complete this
 
-  // Silent background verification for social tasks - NO UI, NO TOAST on mount
+  // Auto-refresh page after 5 minutes for verifying tasks to show completed state
   useEffect(() => {
-    if (completion?.status === 'verifying' && task.type === 'social' && !completionAttempted.current) {
+    if (completion?.status === 'verifying' && task.type === 'social') {
       const startTime = new Date(completion.started_at).getTime()
       const endTime = startTime + 5 * 60 * 1000 // 5 minutes
       const now = Date.now()
       const remaining = endTime - now
 
-      // If time already passed, complete immediately (silently, no toast)
+      // If time already passed, refresh immediately to show completed state
       if (remaining <= 0) {
-        completionAttempted.current = true
-        completeVerifiedTaskSilently(completion.id)
+        router.refresh()
         return
       }
 
-      // Set timeout to complete after remaining time
+      // Set timeout to refresh after remaining time
       const timeout = setTimeout(() => {
-        completionAttempted.current = true
-        completeVerifiedTaskSilently(completion.id)
+        router.refresh()
       }, remaining)
 
       return () => clearTimeout(timeout)
     }
-  }, [completion?.id, completion?.status, completion?.started_at, task.type])
-
-  const completeVerifiedTaskSilently = async (completionId: string) => {
-    try {
-      const response = await fetch('/api/tasks/complete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ completionId }),
-      })
-
-      const result = await response.json()
-
-      if (result.success) {
-        // Refresh to show completed state - NO TOAST
-        router.refresh()
-      }
-    } catch (error) {
-      console.error('Error completing verified task:', error)
-    }
-  }
+  }, [completion?.id, completion?.status, completion?.started_at, task.type, router])
 
   const handlePerformTask = async () => {
     // Prevent multiple clicks
