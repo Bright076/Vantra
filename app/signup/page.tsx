@@ -4,7 +4,7 @@ import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { generateReferralCode } from '@/lib/utils/referral'
 import { handleSignup as processSignup } from '@/lib/actions/signup-actions'
-import { WelcomeBonusAlert } from '@/components/welcome-bonus-alert'
+import { ToastNotification } from '@/components/toast-notification'
 import Link from 'next/link'
 import { User, Mail, Lock, Gift, ArrowRight } from 'lucide-react'
 
@@ -59,13 +59,15 @@ function SignupForm() {
         newReferralCode
       )
 
-      if (!result.success) {
+      if (result && !result.success) {
         setError(result.message)
         return
       }
 
       // Success!
-      setMessage('✓ ' + result.message)
+      if (result && result.message) {
+        setMessage('✓ ' + result.message)
+      }
 
       // Show custom welcome bonus alert
       setShowWelcomeAlert(true)
@@ -79,7 +81,7 @@ function SignupForm() {
 
   const handleAlertClose = () => {
     setShowWelcomeAlert(false)
-    // Redirect to login after closing alert
+    // Redirect to login after closing toast
     setTimeout(() => {
       router.push('/login')
     }, 500)
@@ -87,8 +89,18 @@ function SignupForm() {
 
   return (
     <div className="flex min-h-screen">
-      {/* Welcome Bonus Alert */}
-      <WelcomeBonusAlert show={showWelcomeAlert} onClose={handleAlertClose} />
+      {/* Welcome Bonus Toast */}
+      <ToastNotification 
+        show={showWelcomeAlert} 
+        onClose={handleAlertClose}
+        message="🎉 Account created! ₦5,000 bonus credited to your account. Redirecting to login..."
+        icon={
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-r from-yellow-400 to-orange-500">
+            <Gift className="h-5 w-5 text-white" />
+          </div>
+        }
+        duration={5000}
+      />
 
       {/* Left Side - Form */}
       <div className="flex w-full flex-col justify-center px-4 py-12 sm:px-6 lg:w-1/2 lg:px-20 xl:px-24">

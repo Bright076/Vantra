@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle } from 'lucide-react'
 import { formatNaira } from '@/lib/config'
-import { CustomAlert } from './custom-alert'
+import { ToastNotification } from './toast-notification'
 
 interface WithdrawalNotification {
   id: string
@@ -35,7 +35,7 @@ function generateRandomWithdrawal(): WithdrawalNotification {
 
 export function WithdrawalNotifications() {
   const [notification, setNotification] = useState<WithdrawalNotification | null>(null)
-  const [showAlert, setShowAlert] = useState(false)
+  const [showToast, setShowToast] = useState(false)
 
   useEffect(() => {
     // Show first notification after 5 seconds
@@ -57,29 +57,26 @@ export function WithdrawalNotifications() {
   const showNotification = () => {
     const withdrawal = generateRandomWithdrawal()
     setNotification(withdrawal)
-    setShowAlert(true)
+    setShowToast(true)
   }
 
   const handleClose = () => {
-    setShowAlert(false)
+    setShowToast(false)
   }
 
-  if (!notification || !showAlert) return null
+  if (!notification) return null
 
   return (
-    <CustomAlert
-      title="🎉 Withdrawal Successful!"
-      message={`${notification.username} just withdrew ${formatNaira(notification.amount)}
-
-Join thousands earning daily on Vantra!`}
+    <ToastNotification
+      message={`🎉 ${notification.username} just withdrew ${formatNaira(notification.amount)}!`}
       icon={
-        <div className="rounded-full bg-green-500 p-3 shadow-lg">
-          <CheckCircle className="h-8 w-8 text-white" />
+        <div className="rounded-full bg-green-500 p-1.5">
+          <CheckCircle className="h-4 w-4 text-white" />
         </div>
       }
+      show={showToast}
       onClose={handleClose}
-      autoClose={true}
-      duration={8000}
+      duration={5000}
     />
   )
 }
