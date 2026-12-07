@@ -14,6 +14,10 @@ ON CONFLICT DO NOTHING;
 -- Enable RLS
 ALTER TABLE withdrawal_settings ENABLE ROW LEVEL SECURITY;
 
+-- Drop existing policies if they exist
+DROP POLICY IF EXISTS "withdrawal_settings_select_all" ON withdrawal_settings;
+DROP POLICY IF EXISTS "withdrawal_settings_update_admin" ON withdrawal_settings;
+
 -- Policy: Everyone can read the withdrawal date
 CREATE POLICY "withdrawal_settings_select_all"
 ON withdrawal_settings

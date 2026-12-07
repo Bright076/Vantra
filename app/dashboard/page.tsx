@@ -8,6 +8,7 @@ import { ReferralStatsCard } from '@/components/referral-stats-card'
 import { DailyCheckinButton } from '@/components/daily-checkin-button'
 import { BottomNav } from '@/components/bottom-nav'
 import { NotificationBell } from '@/components/notification-bell'
+import { WithdrawalNotifications } from '@/components/withdrawal-notifications'
 import { 
   DollarSign, 
   Trophy, 
@@ -76,6 +77,9 @@ export default async function DashboardPage() {
 
   return (
     <ProtectedRoute requiredRole="user">
+      {/* Withdrawal Notifications */}
+      <WithdrawalNotifications />
+      
       <div className="min-h-screen bg-gradient-to-br from-gray-50 via-indigo-50 to-purple-50 dark:from-gray-900 dark:via-indigo-950 dark:to-purple-950 pb-20">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           {/* Header with Welcome Message */}

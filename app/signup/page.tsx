@@ -65,6 +65,9 @@ function SignupForm() {
       // Success!
       setMessage('✓ ' + result.message + ' Redirecting to login...')
 
+      // Show alert for welcome bonus
+      alert(`🎉 Congratulations!\n\nYour account has been created successfully!\n\n₦5,000 welcome bonus has been credited to your account.\n\nYou can start earning immediately!`)
+
       // Redirect to login after 2 seconds
       setTimeout(() => {
         router.push('/login')

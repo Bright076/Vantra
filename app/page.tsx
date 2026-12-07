@@ -16,10 +16,15 @@ import {
   Share2
 } from 'lucide-react'
 import { config, formatNaira } from '@/lib/config'
+import { LiveStats } from '@/components/live-stats'
+import { WithdrawalNotifications } from '@/components/withdrawal-notifications'
 
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-white dark:bg-gray-900">
+      {/* Withdrawal Notifications */}
+      <WithdrawalNotifications />
+
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-600">
         <div className="absolute inset-0 bg-grid-white/10" />
@@ -111,6 +116,9 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* Live Stats Section */}
+      <LiveStats />
 
       {/* How It Works */}
       <section className="bg-white py-20 dark:bg-gray-900">
