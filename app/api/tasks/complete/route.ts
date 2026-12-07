@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { completeVerifiedTask } from '@/lib/actions/task-actions'
+import { completePendingTask } from '@/lib/actions/task-actions'
 
 /**
- * API route to complete a verified social task
- * Called by the client after 5-minute verification period
+ * API route to complete a pending social task
+ * Called by the client after 2-minute pending period
  */
 export async function POST(request: NextRequest) {
   try {
@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'Missing completionId' }, { status: 400 })
     }
 
-    const result = await completeVerifiedTask(completionId)
+    const result = await completePendingTask(completionId)
 
     return NextResponse.json(result)
   } catch (error) {
