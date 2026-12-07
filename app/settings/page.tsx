@@ -9,7 +9,7 @@ import { BottomNav } from '@/components/bottom-nav'
 import { LogoutButton } from '@/components/logout-button'
 import { CreditCard, Save, AlertCircle, CheckCircle2, Building2, User } from 'lucide-react'
 
-// List of Nigerian banks
+// List of Nigerian banks and digital banks
 const NIGERIAN_BANKS = [
   'Access Bank',
   'Citibank',
@@ -21,6 +21,10 @@ const NIGERIAN_BANKS = [
   'Guaranty Trust Bank (GTBank)',
   'Heritage Bank',
   'Keystone Bank',
+  'Kuda Bank',
+  'Moniepoint',
+  'Opay',
+  'PalmPay',
   'Polaris Bank',
   'Providus Bank',
   'Stanbic IBTC Bank',
@@ -30,9 +34,10 @@ const NIGERIAN_BANKS = [
   'Union Bank',
   'United Bank for Africa (UBA)',
   'Unity Bank',
+  'VFD Microfinance Bank',
   'Wema Bank',
   'Zenith Bank',
-]
+].sort() // Alphabetical order
 
 export default function SettingsPage() {
   const router = useRouter()
