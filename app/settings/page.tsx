@@ -7,16 +7,43 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button'
 import { BottomNav } from '@/components/bottom-nav'
 import { LogoutButton } from '@/components/logout-button'
-import { Wallet, Save, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { CreditCard, Save, AlertCircle, CheckCircle2, Building2, User } from 'lucide-react'
+
+// List of Nigerian banks
+const NIGERIAN_BANKS = [
+  'Access Bank',
+  'Citibank',
+  'Ecobank',
+  'Fidelity Bank',
+  'First Bank of Nigeria',
+  'First City Monument Bank (FCMB)',
+  'Globus Bank',
+  'Guaranty Trust Bank (GTBank)',
+  'Heritage Bank',
+  'Keystone Bank',
+  'Polaris Bank',
+  'Providus Bank',
+  'Stanbic IBTC Bank',
+  'Standard Chartered Bank',
+  'Sterling Bank',
+  'SunTrust Bank',
+  'Union Bank',
+  'United Bank for Africa (UBA)',
+  'Unity Bank',
+  'Wema Bank',
+  'Zenith Bank',
+]
 
 export default function SettingsPage() {
   const router = useRouter()
-  const [walletAddress, setWalletAddress] = useState('')
+  const [bankName, setBankName] = useState('')
+  const [accountNumber, setAccountNumber] = useState('')
+  const [accountName, setAccountName] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
-  const [hasWallet, setHasWallet] = useState(false)
+  const [hasBankDetails, setHasBankDetails] = useState(false)
 
   useEffect(() => {
     fetchProfile()
@@ -34,14 +61,16 @@ export default function SettingsPage() {
 
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
-        .select('wallet_address')
+        .select('bank_name, account_number, account_name')
         .eq('id', user.id)
         .single()
 
       if (profileError) throw profileError
 
-      setWalletAddress(profile?.wallet_address || '')
-      setHasWallet(!!profile?.wallet_address)
+      setBankName(profile?.bank_name || '')
+      setAccountNumber(profile?.account_number || '')
+      setAccountName(profile?.account_name || '')
+      setHasBankDetails(!!(profile?.bank_name && profile?.account_number))
     } catch (err) {
       console.error('Error fetching profile:', err)
     } finally {
@@ -53,9 +82,19 @@ export default function SettingsPage() {
     setError(null)
     setSuccess(false)
 
-    // Basic validation
-    if (walletAddress && walletAddress.trim().length < 20) {
-      setError('Please enter a valid USDT wallet address')
+    // Validation
+    if (!bankName || !accountNumber || !accountName) {
+      setError('Please fill in all bank details')
+      return
+    }
+
+    if (accountNumber.length !== 10 || !/^\d+$/.test(accountNumber)) {
+      setError('Account number must be exactly 10 digits')
+      return
+    }
+
+    if (accountName.trim().length < 3) {
+      setError('Please enter a valid account name')
       return
     }
 
@@ -72,19 +111,23 @@ export default function SettingsPage() {
 
       const { error: updateError } = await supabase
         .from('profiles')
-        .update({ wallet_address: walletAddress.trim() || null })
+        .update({
+          bank_name: bankName,
+          account_number: accountNumber,
+          account_name: accountName.trim(),
+        })
         .eq('id', user.id)
 
       if (updateError) throw updateError
 
       setSuccess(true)
-      setHasWallet(!!walletAddress.trim())
+      setHasBankDetails(true)
 
       // Clear success message after 3 seconds
       setTimeout(() => setSuccess(false), 3000)
     } catch (err: any) {
-      console.error('Error updating wallet:', err)
-      setError(err.message || 'Failed to update wallet address')
+      console.error('Error updating bank details:', err)
+      setError(err.message || 'Failed to update bank details')
     } finally {
       setSaving(false)
     }
@@ -110,18 +153,18 @@ export default function SettingsPage() {
         </div>
 
         <div className="space-y-6">
-          {/* Wallet Address Warning Banner */}
-          {!hasWallet && (
+          {/* Bank Details Warning Banner */}
+          {!hasBankDetails && (
             <Card className="border-2 border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/20">
               <CardContent className="p-6">
                 <div className="flex items-start gap-3">
                   <AlertCircle className="h-6 w-6 flex-shrink-0 text-amber-600 dark:text-amber-400" />
                   <div>
                     <h3 className="font-semibold text-amber-900 dark:text-amber-100">
-                      Wallet Address Required
+                      Bank Details Required
                     </h3>
                     <p className="mt-1 text-sm text-amber-800 dark:text-amber-200">
-                      Add your USDT wallet address to be eligible for payouts. Without a wallet address, 
+                      Add your Nigerian bank details to be eligible for withdrawals. Without bank details, 
                       you cannot withdraw your earnings.
                     </p>
                   </div>
@@ -130,38 +173,93 @@ export default function SettingsPage() {
             </Card>
           )}
 
-          {/* Wallet Address Card */}
+          {/* Bank Details Card */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Wallet className="h-5 w-5" />
-                USDT Wallet Address
+                <CreditCard className="h-5 w-5" />
+                Nigerian Bank Details
               </CardTitle>
               <CardDescription>
-                Enter your USDT (TRC20) wallet address for receiving payouts
+                Enter your bank details for receiving withdrawals in Naira
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {/* Bank Name */}
               <div>
-                <label htmlFor="wallet" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Wallet Address
+                <label htmlFor="bankName" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Bank Name <span className="text-red-500">*</span>
                 </label>
                 <div className="relative mt-1">
                   <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                    <Wallet className="h-5 w-5 text-gray-400" />
+                    <Building2 className="h-5 w-5 text-gray-400" />
+                  </div>
+                  <select
+                    id="bankName"
+                    name="bankName"
+                    className="block w-full rounded-lg border-0 py-3 pl-10 pr-3 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-indigo-600 dark:bg-gray-800 dark:text-white dark:ring-gray-700 sm:text-sm sm:leading-6"
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                  >
+                    <option value="">Select your bank</option>
+                    {NIGERIAN_BANKS.map((bank) => (
+                      <option key={bank} value={bank}>
+                        {bank}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Account Number */}
+              <div>
+                <label htmlFor="accountNumber" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Account Number <span className="text-red-500">*</span>
+                </label>
+                <div className="relative mt-1">
+                  <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                    <CreditCard className="h-5 w-5 text-gray-400" />
                   </div>
                   <input
-                    id="wallet"
-                    name="wallet"
+                    id="accountNumber"
+                    name="accountNumber"
                     type="text"
+                    maxLength={10}
                     className="block w-full rounded-lg border-0 py-3 pl-10 pr-3 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-indigo-600 dark:bg-gray-800 dark:text-white dark:ring-gray-700 sm:text-sm sm:leading-6"
-                    placeholder="Enter your USDT (TRC20) wallet address"
-                    value={walletAddress}
-                    onChange={(e) => setWalletAddress(e.target.value)}
+                    placeholder="0123456789"
+                    value={accountNumber}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, '').slice(0, 10)
+                      setAccountNumber(value)
+                    }}
                   />
                 </div>
-                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                  Make sure to enter a valid TRC20 USDT wallet address. Incorrect addresses may result in loss of funds.
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Enter your 10-digit account number
+                </p>
+              </div>
+
+              {/* Account Name */}
+              <div>
+                <label htmlFor="accountName" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Account Name <span className="text-red-500">*</span>
+                </label>
+                <div className="relative mt-1">
+                  <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                    <User className="h-5 w-5 text-gray-400" />
+                  </div>
+                  <input
+                    id="accountName"
+                    name="accountName"
+                    type="text"
+                    className="block w-full rounded-lg border-0 py-3 pl-10 pr-3 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-indigo-600 dark:bg-gray-800 dark:text-white dark:ring-gray-700 sm:text-sm sm:leading-6"
+                    placeholder="JOHN DOE"
+                    value={accountName}
+                    onChange={(e) => setAccountName(e.target.value.toUpperCase())}
+                  />
+                </div>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Enter your name as it appears on your bank account
                 </p>
               </div>
 
@@ -176,7 +274,7 @@ export default function SettingsPage() {
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400" />
                     <p className="text-sm text-green-800 dark:text-green-200">
-                      Wallet address updated successfully!
+                      Bank details updated successfully!
                     </p>
                   </div>
                 </div>
@@ -192,7 +290,7 @@ export default function SettingsPage() {
                 ) : (
                   <>
                     <Save className="mr-2 h-4 w-4" />
-                    Save Wallet Address
+                    Save Bank Details
                   </>
                 )}
               </Button>
@@ -207,19 +305,23 @@ export default function SettingsPage() {
             <CardContent className="space-y-3 text-sm text-gray-600 dark:text-gray-400">
               <div className="flex items-start gap-2">
                 <div className="mt-0.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-indigo-600" />
-                <p>Only TRC20 USDT addresses are supported</p>
+                <p>Only Nigerian bank accounts are supported</p>
               </div>
               <div className="flex items-start gap-2">
                 <div className="mt-0.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-indigo-600" />
-                <p>Double-check your wallet address before saving</p>
+                <p>Ensure your account name matches your bank records exactly</p>
               </div>
               <div className="flex items-start gap-2">
                 <div className="mt-0.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-indigo-600" />
-                <p>Payouts are processed manually and may take 1-3 business days</p>
+                <p>Minimum withdrawal amount is ₦50,000</p>
               </div>
               <div className="flex items-start gap-2">
                 <div className="mt-0.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-indigo-600" />
-                <p>You can update your wallet address at any time</p>
+                <p>Withdrawals are processed manually and may take 1-3 business days</p>
+              </div>
+              <div className="flex items-start gap-2">
+                <div className="mt-0.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-indigo-600" />
+                <p>You can update your bank details at any time</p>
               </div>
             </CardContent>
           </Card>
