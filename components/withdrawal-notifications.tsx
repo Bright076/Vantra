@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { CheckCircle } from 'lucide-react'
 import { formatNaira } from '@/lib/config'
+import { CustomAlert } from './custom-alert'
 
 interface WithdrawalNotification {
   id: string
@@ -32,6 +34,9 @@ function generateRandomWithdrawal(): WithdrawalNotification {
 }
 
 export function WithdrawalNotifications() {
+  const [notification, setNotification] = useState<WithdrawalNotification | null>(null)
+  const [showAlert, setShowAlert] = useState(false)
+
   useEffect(() => {
     // Show first notification after 5 seconds
     const initialTimeout = setTimeout(() => {
@@ -51,9 +56,30 @@ export function WithdrawalNotifications() {
 
   const showNotification = () => {
     const withdrawal = generateRandomWithdrawal()
-    // Show as browser alert
-    alert(`🎉 Withdrawal Successful!\n\n${withdrawal.username} just withdrew ${formatNaira(withdrawal.amount)}\n\nJoin thousands earning daily!`)
+    setNotification(withdrawal)
+    setShowAlert(true)
   }
 
-  return null // No UI component, just alerts
+  const handleClose = () => {
+    setShowAlert(false)
+  }
+
+  if (!notification || !showAlert) return null
+
+  return (
+    <CustomAlert
+      title="🎉 Withdrawal Successful!"
+      message={`${notification.username} just withdrew ${formatNaira(notification.amount)}
+
+Join thousands earning daily on Vantra!`}
+      icon={
+        <div className="rounded-full bg-green-500 p-3 shadow-lg">
+          <CheckCircle className="h-8 w-8 text-white" />
+        </div>
+      }
+      onClose={handleClose}
+      autoClose={true}
+      duration={8000}
+    />
+  )
 }

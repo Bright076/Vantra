@@ -71,7 +71,7 @@ export function LiveStats() {
               Total Paid Out
             </p>
             <p className="mt-2 text-4xl font-black text-green-900 dark:text-green-100">
-              {formatNaira(totalDistributed)}
+              {formatNaira(totalDistributed)}+
             </p>
             <p className="mt-1 text-xs text-green-700 dark:text-green-300">
               Real money to real people

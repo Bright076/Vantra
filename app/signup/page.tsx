@@ -4,6 +4,7 @@ import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { generateReferralCode } from '@/lib/utils/referral'
 import { handleSignup as processSignup } from '@/lib/actions/signup-actions'
+import { WelcomeBonusAlert } from '@/components/welcome-bonus-alert'
 import Link from 'next/link'
 import { User, Mail, Lock, Gift, ArrowRight } from 'lucide-react'
 
@@ -20,6 +21,7 @@ function SignupForm() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [showWelcomeAlert, setShowWelcomeAlert] = useState(false)
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -63,15 +65,10 @@ function SignupForm() {
       }
 
       // Success!
-      setMessage('✓ ' + result.message + ' Redirecting to login...')
+      setMessage('✓ ' + result.message)
 
-      // Show alert for welcome bonus
-      alert(`🎉 Congratulations!\n\nYour account has been created successfully!\n\n₦5,000 welcome bonus has been credited to your account.\n\nYou can start earning immediately!`)
-
-      // Redirect to login after 2 seconds
-      setTimeout(() => {
-        router.push('/login')
-      }, 2000)
+      // Show custom welcome bonus alert
+      setShowWelcomeAlert(true)
     } catch (err: any) {
       console.error('Signup error:', err)
       setError(err.message || 'An error occurred during signup')
@@ -80,8 +77,19 @@ function SignupForm() {
     }
   }
 
+  const handleAlertClose = () => {
+    setShowWelcomeAlert(false)
+    // Redirect to login after closing alert
+    setTimeout(() => {
+      router.push('/login')
+    }, 500)
+  }
+
   return (
     <div className="flex min-h-screen">
+      {/* Welcome Bonus Alert */}
+      <WelcomeBonusAlert show={showWelcomeAlert} onClose={handleAlertClose} />
+
       {/* Left Side - Form */}
       <div className="flex w-full flex-col justify-center px-4 py-12 sm:px-6 lg:w-1/2 lg:px-20 xl:px-24">
         <div className="mx-auto w-full max-w-sm lg:w-96">
