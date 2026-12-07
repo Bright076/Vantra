@@ -26,6 +26,20 @@ export async function handleSignup(
   try {
     const supabase = await createClient()
 
+    // Check if username is already taken
+    const { data: existingUsername } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('username', username)
+      .maybeSingle()
+
+    if (existingUsername) {
+      return { 
+        success: false, 
+        message: 'Username is already taken. Please choose a different username.' 
+      }
+    }
+
     // Look up referrer if referral code is provided
     let referrerId: string | null = null
     if (referralCode && referralCode.trim()) {
@@ -87,6 +101,15 @@ export async function handleSignup(
 
       if (profileError) {
         console.error('Profile creation error:', profileError)
+        
+        // Check if it's a duplicate username error
+        if (profileError.code === '23505' && profileError.message.includes('username')) {
+          return { 
+            success: false, 
+            message: 'Username is already taken. Please choose a different username.' 
+          }
+        }
+        
         return { success: false, message: 'Failed to create profile: ' + profileError.message }
       }
 

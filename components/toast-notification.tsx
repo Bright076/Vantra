@@ -38,7 +38,7 @@ export function ToastNotification({
     <div className={`fixed left-1/2 top-4 z-[9999] w-auto max-w-md -translate-x-1/2 px-4 transition-all duration-300 ${
       isVisible ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'
     }`}>
-      <div className="flex items-center gap-3 rounded-xl border-2 border-green-300 bg-white px-4 py-3 shadow-2xl dark:border-green-700 dark:bg-gray-800">
+      <div className="flex items-center gap-2 rounded-xl border-2 border-green-300 bg-white px-3 py-2 shadow-2xl dark:border-green-700 dark:bg-gray-800">
         {/* Icon */}
         {icon && (
           <div className="flex-shrink-0">
@@ -47,7 +47,7 @@ export function ToastNotification({
         )}
 
         {/* Message */}
-        <p className="flex-1 text-sm font-medium text-gray-900 dark:text-white">
+        <p className="flex-1 text-sm font-medium text-gray-900 dark:text-white whitespace-nowrap">
           {message}
         </p>
 
