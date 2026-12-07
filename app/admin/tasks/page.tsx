@@ -21,7 +21,7 @@ export default function AdminTasksPage() {
   const [title, setTitle] = useState('')
   const [type, setType] = useState<'ad' | 'social'>('ad')
   const [link, setLink] = useState('')
-  const [rewardAmount, setRewardAmount] = useState('0.50')
+  const [rewardAmount, setRewardAmount] = useState('200')
   const [adNetworkSlot, setAdNetworkSlot] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -134,7 +134,7 @@ export default function AdminTasksPage() {
       setTitle('')
       setType('ad')
       setLink('')
-      setRewardAmount('0.50')
+      setRewardAmount('200')
       setAdNetworkSlot('')
 
       await fetchTasks()
@@ -151,7 +151,7 @@ export default function AdminTasksPage() {
     setTitle('')
     setType('ad')
     setLink('')
-    setRewardAmount('0.50')
+    setRewardAmount('200')
     setAdNetworkSlot('')
     setError(null)
   }
@@ -243,16 +243,20 @@ export default function AdminTasksPage() {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Reward Amount (USDT)
+                    Reward Amount (₦)
                   </label>
                   <input
                     type="number"
-                    step="0.01"
+                    step="1"
+                    min="1"
                     required
                     className="mt-1 block w-full rounded-lg border-0 py-2 px-3 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-indigo-600 dark:bg-gray-800 dark:text-white dark:ring-gray-700"
                     value={rewardAmount}
                     onChange={(e) => setRewardAmount(e.target.value)}
                   />
+                  <p className="mt-1 text-xs text-gray-500">
+                    Amount in Naira that users will earn for completing this task
+                  </p>
                 </div>
 
                 {type === 'ad' && (
@@ -313,7 +317,7 @@ export default function AdminTasksPage() {
                         {task.type}
                       </Badge>
                       <Badge variant="outline">
-                        ${task.reward_amount.toFixed(2)}
+                        ₦{task.reward_amount.toLocaleString()}
                       </Badge>
                     </div>
                     <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">

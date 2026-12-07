@@ -6,37 +6,51 @@ import { createClient } from '@/lib/supabase/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { DollarSign, ArrowLeft, CheckCircle2, AlertCircle, Wallet } from 'lucide-react'
+import { 
+  ArrowLeft, 
+  CheckCircle2, 
+  XCircle, 
+  Clock,
+  Copy,
+  Check,
+  Filter
+} from 'lucide-react'
 import Link from 'next/link'
+import { formatNaira } from '@/lib/config'
+import { markWithdrawalPaid, rejectWithdrawal } from '@/lib/actions/withdrawal-actions'
 
-interface Winner {
+interface Withdrawal {
   id: string
-  round_id: string
   user_id: string
-  rank: number
-  balance_at_selection: number
-  status: 'pending' | 'paid' | 'ineligible'
-  ineligibility_reason: string | null
-  paid_at: string | null
+  amount: number
+  status: 'pending' | 'paid' | 'rejected'
+  bank_name: string
+  account_number: string
+  account_name: string
+  rejection_reason: string | null
+  created_at: string
+  processed_at: string | null
   user: {
     email: string
     username: string | null
-    wallet_address: string | null
-  }
-  round: {
-    withdrawal_date: string
   }
 }
 
+type FilterType = 'all' | 'pending' | 'paid' | 'rejected'
+
 export default function AdminWithdrawalsPage() {
   const router = useRouter()
-  const [winners, setWinners] = useState<Winner[]>([])
+  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([])
   const [loading, setLoading] = useState(true)
   const [processing, setProcessing] = useState(false)
+  const [filter, setFilter] = useState<FilterType>('all')
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [rejectModalId, setRejectModalId] = useState<string | null>(null)
+  const [rejectReason, setRejectReason] = useState('')
 
   useEffect(() => {
     checkAuth()
-    fetchWinners()
+    fetchWithdrawals()
   }, [])
 
   const checkAuth = async () => {
@@ -59,68 +73,104 @@ export default function AdminWithdrawalsPage() {
     }
   }
 
-  const fetchWinners = async () => {
+  const fetchWithdrawals = async () => {
     try {
       const supabase = createClient()
       const { data, error } = await supabase
-        .from('withdrawal_winners')
+        .from('withdrawals')
         .select(`
           *,
           user:user_id (
             email,
-            username,
-            wallet_address
-          ),
-          round:round_id (
-            withdrawal_date
+            username
           )
         `)
         .order('created_at', { ascending: false })
 
       if (error) throw error
-      setWinners(data as unknown as Winner[])
+      setWithdrawals(data as unknown as Withdrawal[])
     } catch (err) {
-      console.error('Error fetching winners:', err)
+      console.error('Error fetching withdrawals:', err)
     } finally {
       setLoading(false)
     }
   }
 
-  const markAsPaid = async (winner: Winner) => {
-    if (!confirm(`Mark payout as complete for ${winner.user.email}?`)) return
+  const handleMarkAsPaid = async (withdrawalId: string, userEmail: string) => {
+    if (!confirm(`Mark withdrawal as PAID for ${userEmail}?\n\nThis confirms you have transferred the money to their bank account.`)) {
+      return
+    }
 
     setProcessing(true)
     try {
-      const supabase = createClient()
-
-      // Deduct balance and mark as paid
-      const { error: updateBalanceError } = await supabase
-        .from('profiles')
-        .update({
-          usdt_balance: 0, // Deduct full balance
-        })
-        .eq('id', winner.user_id)
-
-      if (updateBalanceError) throw updateBalanceError
-
-      // Mark winner as paid
-      const { error: updateWinnerError } = await supabase
-        .from('withdrawal_winners')
-        .update({
-          status: 'paid',
-          paid_at: new Date().toISOString(),
-        })
-        .eq('id', winner.id)
-
-      if (updateWinnerError) throw updateWinnerError
-
-      alert('Payout marked as complete!')
-      await fetchWinners()
+      const result = await markWithdrawalPaid(withdrawalId)
+      
+      if (result.success) {
+        alert('✓ Withdrawal marked as paid. User has been notified.')
+        await fetchWithdrawals()
+      } else {
+        alert('Error: ' + result.message)
+      }
     } catch (err: any) {
-      alert('Error processing payout: ' + err.message)
+      alert('Error: ' + err.message)
     } finally {
       setProcessing(false)
     }
+  }
+
+  const handleReject = async () => {
+    if (!rejectModalId || !rejectReason.trim()) {
+      alert('Please enter a rejection reason')
+      return
+    }
+
+    setProcessing(true)
+    try {
+      const result = await rejectWithdrawal(rejectModalId, rejectReason.trim())
+      
+      if (result.success) {
+        alert('✓ Withdrawal rejected and amount refunded. User has been notified.')
+        setRejectModalId(null)
+        setRejectReason('')
+        await fetchWithdrawals()
+      } else {
+        alert('Error: ' + result.message)
+      }
+    } catch (err: any) {
+      alert('Error: ' + err.message)
+    } finally {
+      setProcessing(false)
+    }
+  }
+
+  const copyToClipboard = (text: string, id: string) => {
+    navigator.clipboard.writeText(text)
+    setCopiedId(id)
+    setTimeout(() => setCopiedId(null), 2000)
+  }
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  }
+
+  const filteredWithdrawals = withdrawals.filter(w => {
+    if (filter === 'all') return true
+    return w.status === filter
+  })
+
+  const stats = {
+    pending: withdrawals.filter(w => w.status === 'pending').length,
+    paid: withdrawals.filter(w => w.status === 'paid').length,
+    rejected: withdrawals.filter(w => w.status === 'rejected').length,
+    totalPending: withdrawals
+      .filter(w => w.status === 'pending')
+      .reduce((sum, w) => sum + w.amount, 0),
   }
 
   if (loading) {
@@ -147,141 +197,311 @@ export default function AdminWithdrawalsPage() {
                 Withdrawal Management
               </h1>
               <p className="mt-2 text-gray-600 dark:text-gray-400">
-                Process payouts for withdrawal winners
+                Process bank transfer withdrawal requests
               </p>
             </div>
           </div>
         </div>
 
-        {/* Winners List */}
+        {/* Stats Cards */}
+        <div className="mb-6 grid gap-4 sm:grid-cols-4">
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-sm text-gray-600 dark:text-gray-400">Pending</div>
+              <div className="mt-1 text-2xl font-bold text-yellow-600 dark:text-yellow-400">
+                {stats.pending}
+              </div>
+              <div className="mt-1 text-xs text-gray-500">
+                {formatNaira(stats.totalPending)}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-sm text-gray-600 dark:text-gray-400">Paid</div>
+              <div className="mt-1 text-2xl font-bold text-green-600 dark:text-green-400">
+                {stats.paid}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-sm text-gray-600 dark:text-gray-400">Rejected</div>
+              <div className="mt-1 text-2xl font-bold text-red-600 dark:text-red-400">
+                {stats.rejected}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="text-sm text-gray-600 dark:text-gray-400">Total</div>
+              <div className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
+                {withdrawals.length}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Filter Tabs */}
+        <div className="mb-6 flex gap-2">
+          <Button
+            variant={filter === 'all' ? 'default' : 'outline'}
+            onClick={() => setFilter('all')}
+            size="sm"
+          >
+            All ({withdrawals.length})
+          </Button>
+          <Button
+            variant={filter === 'pending' ? 'default' : 'outline'}
+            onClick={() => setFilter('pending')}
+            size="sm"
+          >
+            <Clock className="mr-2 h-4 w-4" />
+            Pending ({stats.pending})
+          </Button>
+          <Button
+            variant={filter === 'paid' ? 'default' : 'outline'}
+            onClick={() => setFilter('paid')}
+            size="sm"
+          >
+            <CheckCircle2 className="mr-2 h-4 w-4" />
+            Paid ({stats.paid})
+          </Button>
+          <Button
+            variant={filter === 'rejected' ? 'default' : 'outline'}
+            onClick={() => setFilter('rejected')}
+            size="sm"
+          >
+            <XCircle className="mr-2 h-4 w-4" />
+            Rejected ({stats.rejected})
+          </Button>
+        </div>
+
+        {/* Withdrawals List */}
         <Card>
           <CardHeader>
-            <CardTitle>Withdrawal Winners ({winners.length})</CardTitle>
+            <CardTitle>
+              Withdrawal Requests ({filteredWithdrawals.length})
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {winners.map((winner) => (
+              {filteredWithdrawals.map((withdrawal) => (
                 <div
-                  key={winner.id}
+                  key={withdrawal.id}
                   className="rounded-lg border-2 border-gray-200 p-6 dark:border-gray-700"
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       {/* User Info */}
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-yellow-100 dark:bg-yellow-900">
-                          <span className="font-bold text-yellow-800 dark:text-yellow-200">
-                            #{winner.rank}
-                          </span>
-                        </div>
                         <div>
                           <h3 className="font-semibold text-gray-900 dark:text-white">
-                            {winner.user.username || winner.user.email}
+                            {withdrawal.user.username || withdrawal.user.email}
                           </h3>
                           <p className="text-sm text-gray-600 dark:text-gray-400">
-                            {winner.user.email}
+                            {withdrawal.user.email}
                           </p>
                         </div>
-                      </div>
-
-                      {/* Round Date */}
-                      <div className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-                        <strong>Round Date:</strong>{' '}
-                        {new Date(winner.round.withdrawal_date).toLocaleDateString()}
-                      </div>
-
-                      {/* Balance */}
-                      <div className="mt-2 flex items-center gap-4">
-                        <div className="rounded-lg bg-green-50 px-4 py-2 dark:bg-green-900/20">
-                          <div className="text-sm text-gray-600 dark:text-gray-400">Balance</div>
-                          <div className="text-xl font-bold text-green-900 dark:text-green-100">
-                            ${winner.balance_at_selection.toFixed(2)}
-                          </div>
-                        </div>
-
-                        {/* Status */}
+                        
+                        {/* Status Badge */}
                         <div>
-                          {winner.status === 'pending' && (
-                            <Badge className="bg-yellow-600">Pending</Badge>
+                          {withdrawal.status === 'pending' && (
+                            <Badge variant="outline" className="border-yellow-500 text-yellow-600 dark:text-yellow-400">
+                              <Clock className="mr-1 h-3 w-3" />
+                              Pending
+                            </Badge>
                           )}
-                          {winner.status === 'paid' && (
+                          {withdrawal.status === 'paid' && (
                             <Badge className="bg-green-600">
                               <CheckCircle2 className="mr-1 h-3 w-3" />
                               Paid
                             </Badge>
                           )}
-                          {winner.status === 'ineligible' && (
-                            <Badge className="bg-red-600">Ineligible</Badge>
+                          {withdrawal.status === 'rejected' && (
+                            <Badge variant="outline" className="border-red-500 text-red-600 dark:text-red-400">
+                              <XCircle className="mr-1 h-3 w-3" />
+                              Rejected
+                            </Badge>
                           )}
                         </div>
                       </div>
 
-                      {/* Wallet Address */}
-                      <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800">
-                        <div className="flex items-start gap-2">
-                          <Wallet className="h-5 w-5 flex-shrink-0 text-gray-600 dark:text-gray-400" />
-                          <div className="flex-1">
-                            <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                              Wallet Address
+                      {/* Amount */}
+                      <div className="mt-4 rounded-lg bg-green-50 px-4 py-3 dark:bg-green-900/20">
+                        <div className="text-sm text-gray-600 dark:text-gray-400">Amount</div>
+                        <div className="text-2xl font-bold text-green-900 dark:text-green-100">
+                          {formatNaira(withdrawal.amount)}
+                        </div>
+                      </div>
+
+                      {/* Bank Details */}
+                      <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800">
+                        <div className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+                          Bank Details
+                        </div>
+                        <div className="mt-2 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <div className="text-xs text-gray-500 dark:text-gray-400">Account Name</div>
+                              <div className="font-semibold text-gray-900 dark:text-white">
+                                {withdrawal.account_name}
+                              </div>
                             </div>
-                            {winner.user.wallet_address ? (
-                              <div className="mt-1 break-all font-mono text-sm text-gray-900 dark:text-white">
-                                {winner.user.wallet_address}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => copyToClipboard(withdrawal.account_name, withdrawal.id + '_name')}
+                            >
+                              {copiedId === withdrawal.id + '_name' ? (
+                                <Check className="h-4 w-4 text-green-600" />
+                              ) : (
+                                <Copy className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </div>
+
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <div className="text-xs text-gray-500 dark:text-gray-400">Bank</div>
+                              <div className="font-semibold text-gray-900 dark:text-white">
+                                {withdrawal.bank_name}
                               </div>
-                            ) : (
-                              <div className="mt-1 flex items-center gap-2 text-sm text-red-600 dark:text-red-400">
-                                <AlertCircle className="h-4 w-4" />
-                                <span className="font-semibold">NO WALLET ADDRESS SET</span>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => copyToClipboard(withdrawal.bank_name, withdrawal.id + '_bank')}
+                            >
+                              {copiedId === withdrawal.id + '_bank' ? (
+                                <Check className="h-4 w-4 text-green-600" />
+                              ) : (
+                                <Copy className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </div>
+
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <div className="text-xs text-gray-500 dark:text-gray-400">Account Number</div>
+                              <div className="font-mono text-lg font-bold text-gray-900 dark:text-white">
+                                {withdrawal.account_number}
                               </div>
-                            )}
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => copyToClipboard(withdrawal.account_number, withdrawal.id + '_acc')}
+                            >
+                              {copiedId === withdrawal.id + '_acc' ? (
+                                <Check className="h-4 w-4 text-green-600" />
+                              ) : (
+                                <Copy className="h-4 w-4" />
+                              )}
+                            </Button>
                           </div>
                         </div>
                       </div>
 
-                      {/* Ineligibility Reason */}
-                      {winner.ineligibility_reason && (
+                      {/* Dates */}
+                      <div className="mt-3 text-sm text-gray-600 dark:text-gray-400">
+                        <div><strong>Requested:</strong> {formatDate(withdrawal.created_at)}</div>
+                        {withdrawal.processed_at && (
+                          <div><strong>Processed:</strong> {formatDate(withdrawal.processed_at)}</div>
+                        )}
+                      </div>
+
+                      {/* Rejection Reason */}
+                      {withdrawal.rejection_reason && (
                         <div className="mt-3 rounded-lg bg-red-50 p-3 dark:bg-red-900/20">
                           <p className="text-sm text-red-800 dark:text-red-200">
-                            <strong>Ineligible:</strong> {winner.ineligibility_reason}
+                            <strong>Rejection Reason:</strong> {withdrawal.rejection_reason}
                           </p>
-                        </div>
-                      )}
-
-                      {/* Paid Date */}
-                      {winner.paid_at && (
-                        <div className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-                          <strong>Paid on:</strong>{' '}
-                          {new Date(winner.paid_at).toLocaleString()}
                         </div>
                       )}
                     </div>
 
                     {/* Actions */}
-                    <div>
-                      {winner.status === 'pending' && winner.user.wallet_address && (
+                    {withdrawal.status === 'pending' && (
+                      <div className="flex flex-col gap-2">
                         <Button
-                          onClick={() => markAsPaid(winner)}
+                          onClick={() => handleMarkAsPaid(withdrawal.id, withdrawal.user.email)}
                           disabled={processing}
                           className="bg-green-600 hover:bg-green-700"
+                          size="sm"
                         >
                           <CheckCircle2 className="mr-2 h-4 w-4" />
                           Mark Paid
                         </Button>
-                      )}
-                    </div>
+                        <Button
+                          onClick={() => setRejectModalId(withdrawal.id)}
+                          disabled={processing}
+                          variant="outline"
+                          className="border-red-500 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                          size="sm"
+                        >
+                          <XCircle className="mr-2 h-4 w-4" />
+                          Reject
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
 
-              {winners.length === 0 && (
+              {filteredWithdrawals.length === 0 && (
                 <div className="py-12 text-center text-gray-600 dark:text-gray-400">
-                  No winners yet. Select winners from the Round Management page.
+                  No {filter !== 'all' && filter} withdrawal requests found.
                 </div>
               )}
             </div>
           </CardContent>
         </Card>
       </div>
+
+      {/* Reject Modal */}
+      {rejectModalId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 dark:bg-gray-800">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+              Reject Withdrawal
+            </h3>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+              Please provide a reason for rejecting this withdrawal. The amount will be refunded to the user's balance.
+            </p>
+            <textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="e.g., Invalid bank details, Suspicious activity, etc."
+              className="mt-4 w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-900"
+              rows={4}
+            />
+            <div className="mt-4 flex gap-2">
+              <Button
+                onClick={handleReject}
+                disabled={processing || !rejectReason.trim()}
+                className="flex-1 bg-red-600 hover:bg-red-700"
+              >
+                {processing ? 'Processing...' : 'Reject & Refund'}
+              </Button>
+              <Button
+                onClick={() => {
+                  setRejectModalId(null)
+                  setRejectReason('')
+                }}
+                disabled={processing}
+                variant="outline"
+                className="flex-1"
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
