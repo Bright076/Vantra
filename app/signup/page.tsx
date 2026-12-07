@@ -2,8 +2,8 @@
 
 import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
 import { generateReferralCode } from '@/lib/utils/referral'
+import { handleSignup } from '@/lib/actions/signup-actions'
 import Link from 'next/link'
 import { User, Mail, Lock, Gift, ArrowRight } from 'lucide-react'
 
@@ -45,108 +45,25 @@ function SignupForm() {
     setLoading(true)
 
     try {
-      const supabase = createClient()
-
-      // Generate unique referral code first
+      // Generate unique referral code
       const newReferralCode = generateReferralCode()
 
-      // Look up referrer if referral code is provided
-      let referrerId: string | null = null
-      if (referralCode && referralCode.trim()) {
-        const { data: referrerProfile, error: referrerError } = await supabase
-          .from('profiles')
-          .select('id')
-          .eq('referral_code', referralCode.toUpperCase().trim())
-          .single()
-
-        if (!referrerError && referrerProfile) {
-          referrerId = referrerProfile.id
-        }
-      }
-
-      // 1. Sign up the user with metadata
-      const { data: authData, error: authError } = await supabase.auth.signUp({
+      // Call server action to handle signup
+      const result = await handleSignup(
         email,
         password,
-        options: {
-          data: {
-            username: username,
-            referral_code: newReferralCode,
-            referred_by: referrerId,
-          },
-        },
-      })
-
-      if (authError) throw authError
-      if (!authData.user) throw new Error('Failed to create user')
-
-      const userId = authData.user.id
-
-      // 2. Check if profile was auto-created by trigger
-      const { data: existingProfile } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('id', userId)
-        .single()
-
-      // 3. If no profile exists, create it manually
-      if (!existingProfile) {
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .insert({
-            id: userId,
-            email: authData.user.email!,
-            username: username,
-            role: 'user',
-            usdt_balance: 2.0,
-            points: 20,
-            referral_code: newReferralCode,
-            referred_by: referrerId,
-          })
-
-        if (profileError) {
-          console.error('Profile creation error:', profileError)
-          throw new Error('Failed to create profile: ' + profileError.message)
-        }
-      } else {
-        // Profile was auto-created, update it with our data
-        const { error: updateError } = await supabase
-          .from('profiles')
-          .update({
-            username: username,
-            usdt_balance: 2.0,
-            points: 20,
-            referral_code: newReferralCode,
-            referred_by: referrerId,
-          })
-          .eq('id', userId)
-
-        if (updateError) {
-          console.error('Profile update error:', updateError)
-        }
-      }
-
-      // 4. If referred by someone, create a pending referral record
-      if (referrerId) {
-        const { error: referralError } = await supabase
-          .from('referrals')
-          .insert({
-            referrer_id: referrerId,
-            referred_id: userId,
-            reward_amount: 1.0, // $1 reward (will be paid on first task completion)
-            status: 'pending',
-          })
-
-        if (referralError) {
-          console.error('Failed to create referral record:', referralError)
-          // Don't throw - user is still created successfully
-        }
-      }
-
-      // Success! User is created with welcome bonus
-      setMessage(
-        '✓ Account created successfully! Welcome bonus of ₦5,000 credited. Redirecting to login...'
+        username,
+        referralCode && referralCode.trim() ? referralCode.trim() : null,
+        newReferralCode
       )
+
+      if (!result.success) {
+        setError(result.message)
+        return
+      }
+
+      // Success!
+      setMessage('✓ ' + result.message + ' Redirecting to login...')
 
       // Redirect to login after 2 seconds
       setTimeout(() => {
