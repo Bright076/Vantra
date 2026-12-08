@@ -221,7 +221,7 @@ export default function AdminTasksPage() {
                     onChange={(e) => setType(e.target.value as 'ad' | 'social')}
                   >
                     <option value="ad">Ad (Instant)</option>
-                    <option value="social">Social (5 min verification)</option>
+                    <option value="social">Social (Admin verification)</option>
                   </select>
                 </div>
 

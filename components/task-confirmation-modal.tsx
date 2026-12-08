@@ -41,7 +41,7 @@ export function TaskConfirmationModal({
             {taskType === 'social' && (
               <div className="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
                 <p className="text-sm text-blue-900 dark:text-blue-200">
-                  <strong>Social tasks</strong> will be verified within 5 minutes after you complete
+                  <strong>Social tasks</strong> will be verified by admin after you complete
                   them. Please complete the task before closing the page.
                 </p>
               </div>
