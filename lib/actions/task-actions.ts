@@ -163,7 +163,7 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
 
     return {
       success: true,
-      message: 'Task started! Complete the task and wait 2 minutes for reward.',
+      message: 'Task started! Complete the task and admin will verify.',
       completionId: completion.id,
     }
   } catch (error) {

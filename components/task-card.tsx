@@ -22,31 +22,27 @@ export function TaskCard({ task, completion }: TaskCardProps) {
   const [showModal, setShowModal] = useState(false)
   const [loading, setLoading] = useState(false)
   const [showToast, setShowToast] = useState(false)
-  const [timeRemaining, setTimeRemaining] = useState<number | null>(null)
 
-  // Calculate time remaining for pending social tasks (2 minutes)
+  // Auto-refresh page after 2 minutes for pending social tasks (background timer)
   useEffect(() => {
     if (completion?.status === 'pending' && task.type === 'social') {
       const startTime = new Date(completion.started_at).getTime()
       const endTime = startTime + 2 * 60 * 1000 // 2 minutes
+      const now = Date.now()
+      const remaining = Math.max(0, endTime - now)
 
-      const updateTimer = () => {
-        const now = Date.now()
-        const remaining = Math.max(0, endTime - now)
-        setTimeRemaining(remaining)
-
-        // If time is up, refresh page to show reward credited and task removed
-        if (remaining === 0) {
-          setTimeout(() => {
-            router.refresh()
-          }, 1000)
-        }
+      // If time already passed, refresh immediately
+      if (remaining === 0) {
+        router.refresh()
+        return
       }
 
-      updateTimer()
-      const interval = setInterval(updateTimer, 1000)
+      // Set timeout to refresh after remaining time
+      const timeout = setTimeout(() => {
+        router.refresh()
+      }, remaining)
 
-      return () => clearInterval(interval)
+      return () => clearTimeout(timeout)
     }
   }, [completion?.id, completion?.status, completion?.started_at, task.type, router])
 
@@ -141,13 +137,6 @@ export function TaskCard({ task, completion }: TaskCardProps) {
     return null
   }
 
-  const formatTime = (ms: number) => {
-    const totalSeconds = Math.floor(ms / 1000)
-    const minutes = Math.floor(totalSeconds / 60)
-    const seconds = totalSeconds % 60
-    return `${minutes}:${seconds.toString().padStart(2, '0')}`
-  }
-
   const isCompleted = completion?.status === 'completed'
   const isPending = completion?.status === 'pending' && task.type === 'social'
 
@@ -191,25 +180,20 @@ export function TaskCard({ task, completion }: TaskCardProps) {
             </div>
           </div>
 
-          {/* Pending period with 2-minute countdown */}
-          {isPending && timeRemaining !== null && (
+          {/* Pending period message */}
+          {isPending && (
             <div className="rounded-lg bg-yellow-50 p-3 dark:bg-yellow-900/20">
               <div className="flex items-center gap-2 text-sm">
                 <Clock className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
                 <div className="flex-1">
                   <p className="font-medium text-yellow-900 dark:text-yellow-100">
-                    Waiting for verification
+                    Waiting for admin verification
                   </p>
                   <p className="text-xs text-yellow-700 dark:text-yellow-300">
-                    {timeRemaining > 0 
-                      ? `Reward in ${formatTime(timeRemaining)}` 
-                      : 'Processing reward...'}
+                    Your reward will be credited after admin confirms completion. You can redo the task if you forgot to complete it.
                   </p>
                 </div>
               </div>
-              <p className="mt-2 text-xs text-yellow-700 dark:text-yellow-300">
-                You can redo the task if you forgot to complete it.
-              </p>
             </div>
           )}
         </CardContent>
