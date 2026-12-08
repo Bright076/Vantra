@@ -6,6 +6,7 @@ import { TaskList } from '@/components/task-list'
 import { BottomNav } from '@/components/bottom-nav'
 import { Card } from '@/components/ui/card'
 import { Tv, Users, CheckCircle2 } from 'lucide-react'
+import { checkExpiredTasks } from '@/lib/actions/check-expired-tasks'
 
 export default async function TasksPage() {
   const userData = await getUser()
@@ -23,21 +24,9 @@ export default async function TasksPage() {
 
   const supabase = await createClient()
 
-  // SERVER-SIDE: Check and complete expired verifying tasks via API
-  // This ensures consistent completion logic and proper balance updates
+  // Check and complete expired pending tasks (direct server action call)
   try {
-    // Use absolute URL for fetch in server components
-    const baseUrl = process.env.VERCEL_URL 
-      ? `https://${process.env.VERCEL_URL}` 
-      : process.env.NEXT_PUBLIC_SITE_URL 
-      || 'http://localhost:3000'
-    
-    const apiUrl = `${baseUrl}/api/tasks/check-expired`
-    
-    await fetch(apiUrl, {
-      method: 'GET',
-      cache: 'no-store',
-    })
+    await checkExpiredTasks()
   } catch (error) {
     console.error('Error checking expired tasks:', error)
   }
