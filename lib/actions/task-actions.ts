@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { getServiceClient } from '@/lib/supabase/service'
 import { revalidatePath } from 'next/cache'
 import { processReferralPayout } from './referral-payout'
 
@@ -106,8 +107,9 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
         return { success: false, message: 'Failed to complete task' }
       }
 
-      // Update profile with new balance
-      await supabase
+      // Update profile with new balance (use service client to bypass RLS)
+      const serviceClient = getServiceClient()
+      await serviceClient
         .from('profiles')
         .update({
           balance: newBalance,
@@ -236,8 +238,9 @@ export async function completePendingTask(completionId: string): Promise<TaskAct
     const newBalance = profile.balance + rewardAmount
     const newTotalEarned = profile.total_earned + rewardAmount
 
-    // Update profile with new balance
-    await supabase
+    // Update profile with new balance (use service client to bypass RLS)
+    const serviceClient = getServiceClient()
+    await serviceClient
       .from('profiles')
       .update({
         balance: newBalance,

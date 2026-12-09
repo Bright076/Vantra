@@ -34,9 +34,9 @@ USING (
   EXISTS (
     SELECT 1 FROM profiles
     WHERE profiles.id = auth.uid()
-    AND profiles.role = 'admin'
+    AND profiles.role = 'admin'  
   )
-);
+);  
 
 -- Add comment
 COMMENT ON TABLE withdrawal_settings IS 'Stores the next withdrawal date that users will see as countdown';
