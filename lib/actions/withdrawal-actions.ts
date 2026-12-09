@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { getServiceClient } from '@/lib/supabase/service'
 import { revalidatePath } from 'next/cache'
 import { config } from '@/lib/config'
 
@@ -82,8 +83,9 @@ export async function requestWithdrawal(amount: number): Promise<WithdrawalResul
     // Calculate new balance after withdrawal
     const newBalance = profile.balance - amount
 
-    // Deduct amount from balance (atomic operation)
-    const { error: updateError } = await supabase
+    // Deduct amount from balance (atomic operation) - use service client to bypass RLS
+    const serviceClient = getServiceClient()
+    const { error: updateError } = await serviceClient
       .from('profiles')
       .update({ balance: newBalance })
       .eq('id', user.id)
@@ -113,8 +115,8 @@ export async function requestWithdrawal(amount: number): Promise<WithdrawalResul
 
     if (withdrawalError) {
       console.error('Failed to create withdrawal:', withdrawalError)
-      // Refund the balance since withdrawal creation failed
-      await supabase
+      // Refund the balance since withdrawal creation failed - use service client
+      await serviceClient
         .from('profiles')
         .update({ balance: profile.balance })
         .eq('id', user.id)
@@ -277,7 +279,9 @@ export async function rejectWithdrawal(
     if (userProfile) {
       const newBalance = userProfile.balance + withdrawal.amount
 
-      await supabase
+      // Refund balance - use service client
+      const serviceClient = getServiceClient()
+      await serviceClient
         .from('profiles')
         .update({ balance: newBalance })
         .eq('id', withdrawal.user_id)

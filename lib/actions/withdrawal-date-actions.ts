@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { getServiceClient } from '@/lib/supabase/service'
 import { revalidatePath } from 'next/cache'
 
 interface WithdrawalDateResult {
@@ -66,15 +67,26 @@ export async function updateWithdrawalDate(newDate: string): Promise<WithdrawalD
       return { success: false, message: 'Date must be in the future' }
     }
 
-    // Update the withdrawal date (there's only one row)
-    const { error } = await supabase
+    // Get the settings row ID first
+    const { data: settings } = await supabase
+      .from('withdrawal_settings')
+      .select('id')
+      .single()
+
+    if (!settings) {
+      return { success: false, message: 'Withdrawal settings not found' }
+    }
+
+    // Update the withdrawal date using service client to bypass RLS
+    const serviceClient = getServiceClient()
+    const { error } = await serviceClient
       .from('withdrawal_settings')
       .update({
         next_withdrawal_date: newDate,
         updated_at: new Date().toISOString(),
         updated_by: user.id,
       })
-      .eq('id', (await supabase.from('withdrawal_settings').select('id').single()).data?.id)
+      .eq('id', settings.id)
 
     if (error) {
       console.error('Error updating withdrawal date:', error)

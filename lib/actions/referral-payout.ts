@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { getServiceClient } from '@/lib/supabase/service'
 import { config } from '@/lib/config'
 
 /**
@@ -60,12 +61,13 @@ export async function processReferralPayout(userId: string): Promise<boolean> {
       return false
     }
 
-    // 5. Credit the referrer with REFERRAL_REWARD (₦1,000)
+    // 5. Credit the referrer with REFERRAL_REWARD (₦1,000) - use service client to bypass RLS
     const rewardAmount = config.REFERRAL_REWARD
     const newBalance = referrerProfile.balance + rewardAmount
     const newTotalEarned = referrerProfile.total_earned + rewardAmount
 
-    const { error: updateError } = await supabase
+    const serviceClient = getServiceClient()
+    const { error: updateError } = await serviceClient
       .from('profiles')
       .update({
         balance: newBalance,

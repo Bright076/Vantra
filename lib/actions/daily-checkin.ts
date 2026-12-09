@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { getServiceClient } from '@/lib/supabase/service'
 import { revalidatePath } from 'next/cache'
 import { config } from '@/lib/config'
 
@@ -70,8 +71,9 @@ export async function processDailyCheckin(): Promise<CheckinResult> {
     const newBalance = profile.balance + rewardAmount
     const newTotalEarned = profile.total_earned + rewardAmount
 
-    // Update profile with new balance and total earned
-    const { error: updateError } = await supabase
+    // Update profile with new balance and total earned (use service client to bypass RLS)
+    const serviceClient = getServiceClient()
+    const { error: updateError } = await serviceClient
       .from('profiles')
       .update({
         balance: newBalance,
