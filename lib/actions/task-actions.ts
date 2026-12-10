@@ -144,28 +144,72 @@ export async function startTask(taskId: string): Promise<TaskActionResult> {
       }
     }
 
-    // SOCIAL TASKS: Create as pending (will auto-complete after 2 minutes)
+    // SOCIAL TASKS: Mark as completed immediately (no waiting)
+    // Get user's current balance
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('balance, total_earned')
+      .eq('id', user.id)
+      .single()
+
+    if (!profile) {
+      return { success: false, message: 'Profile not found' }
+    }
+
+    const rewardAmount = task.reward_amount
+    const newBalance = profile.balance + rewardAmount
+    const newTotalEarned = profile.total_earned + rewardAmount
+
+    // Create task completion as completed immediately
     const { data: completion, error: completionError } = await supabase
       .from('task_completions')
       .insert({
         task_id: taskId,
         user_id: user.id,
-        status: 'pending', // Changed from 'verifying' to 'pending'
+        status: 'completed',
         started_at: new Date().toISOString(),
+        completed_at: new Date().toISOString(),
       })
       .select()
       .single()
 
     if (completionError) {
       console.error('Error creating task completion:', completionError)
-      return { success: false, message: 'Failed to start task' }
+      return { success: false, message: 'Failed to complete task' }
     }
+
+    // Update profile with new balance (use service client)
+    const serviceClient = getServiceClient()
+    await serviceClient
+      .from('profiles')
+      .update({
+        balance: newBalance,
+        total_earned: newTotalEarned,
+      })
+      .eq('id', user.id)
+
+    // Create transaction ledger entry
+    try {
+      await supabase.from('transactions').insert({
+        user_id: user.id,
+        type: 'task_reward',
+        amount: rewardAmount,
+        balance_after: newBalance,
+        reference_id: completion.id,
+        description: `Reward for social task: ${task.title}`,
+      })
+    } catch (txError) {
+      console.error('Failed to create transaction ledger:', txError)
+    }
+
+    // Check and process referral payout
+    await checkAndProcessReferral(user.id)
 
     revalidatePath('/tasks')
 
     return {
       success: true,
-      message: 'Task started! Complete the task and admin will verify.',
+      message: 'Task completed! Reward credited.',
       completionId: completion.id,
     }
   } catch (error) {
