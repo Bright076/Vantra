@@ -67,18 +67,41 @@ export async function updateWithdrawalDate(newDate: string): Promise<WithdrawalD
       return { success: false, message: 'Date must be in the future' }
     }
 
-    // Get the settings row ID first
-    const { data: settings } = await supabase
+    // Get the settings row ID, or create if doesn't exist
+    const serviceClient = getServiceClient()
+    let { data: settings } = await supabase
       .from('withdrawal_settings')
       .select('id')
       .single()
 
     if (!settings) {
-      return { success: false, message: 'Withdrawal settings not found' }
+      // Create the settings row if it doesn't exist
+      const { data: newSettings, error: createError } = await serviceClient
+        .from('withdrawal_settings')
+        .insert({
+          next_withdrawal_date: newDate,
+          updated_at: new Date().toISOString(),
+          updated_by: user.id,
+        })
+        .select('id')
+        .single()
+
+      if (createError || !newSettings) {
+        console.error('Error creating withdrawal settings:', createError)
+        return { success: false, message: 'Failed to create withdrawal settings' }
+      }
+
+      revalidatePath('/admin')
+      revalidatePath('/withdrawal')
+
+      return {
+        success: true,
+        message: 'Withdrawal date set successfully',
+        date: newDate,
+      }
     }
 
-    // Update the withdrawal date using service client to bypass RLS
-    const serviceClient = getServiceClient()
+    // Update existing settings using service client to bypass RLS
     const { error } = await serviceClient
       .from('withdrawal_settings')
       .update({
