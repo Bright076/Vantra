@@ -26,6 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <meta name="monetag" content="8478bbb7257cf8a15a2fea4903a4b225" />
         <meta name="c1d3661eb7fdfa46da7eaf074fb561b6116cd24" content="c1d3661eb7fdfa46da7eaf074fb561b6116cd24" />
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4620471168844984" crossOrigin="anonymous"></script>
       </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
