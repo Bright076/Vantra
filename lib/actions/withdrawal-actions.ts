@@ -49,6 +49,14 @@ export async function requestWithdrawal(amount: number): Promise<WithdrawalResul
       }
     }
 
+    // Check if withdrawal fee is enabled
+    const { data: feeSettings } = await supabase
+      .from('withdrawal_fee_settings')
+      .select('is_enabled')
+      .single()
+
+    const feeEnabled = feeSettings?.is_enabled || false
+
     // Validate minimum withdrawal amount
     if (amount < config.MIN_WITHDRAWAL) {
       return {
@@ -100,12 +108,13 @@ export async function requestWithdrawal(amount: number): Promise<WithdrawalResul
     }
 
     // Create withdrawal request
+    // Status: 'pending_fee_confirmation' if fee enabled, otherwise 'pending'
     const { data: withdrawal, error: withdrawalError } = await supabase
       .from('withdrawals')
       .insert({
         user_id: user.id,
         amount: amount,
-        status: 'pending',
+        status: feeEnabled ? 'pending_fee_confirmation' : 'pending',
         bank_name: profile.bank_name,
         account_number: profile.account_number,
         account_name: profile.account_name,
