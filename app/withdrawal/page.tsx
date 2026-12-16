@@ -50,10 +50,50 @@ export default function WithdrawalPage() {
   const [withdrawalAmount, setWithdrawalAmount] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
+  const [nextWithdrawalDate, setNextWithdrawalDate] = useState<string | null>(null)
+  const [timeRemaining, setTimeRemaining] = useState<string>('')
 
   useEffect(() => {
     fetchData()
+    fetchWithdrawalDate()
   }, [])
+
+  // Update countdown timer every second
+  useEffect(() => {
+    if (!nextWithdrawalDate) return
+
+    const updateTimer = () => {
+      const now = new Date().getTime()
+      const target = new Date(nextWithdrawalDate).getTime()
+      const difference = target - now
+
+      if (difference <= 0) {
+        setTimeRemaining('Withdrawals are now open!')
+        return
+      }
+
+      const days = Math.floor(difference / (1000 * 60 * 60 * 24))
+      const hours = Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))
+      const minutes = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60))
+      const seconds = Math.floor((difference % (1000 * 60)) / 1000)
+
+      setTimeRemaining(`${days}d ${hours}h ${minutes}m ${seconds}s`)
+    }
+
+    updateTimer()
+    const interval = setInterval(updateTimer, 1000)
+
+    return () => clearInterval(interval)
+  }, [nextWithdrawalDate])
+
+  const fetchWithdrawalDate = async () => {
+    try {
+      const date = await getWithdrawalDate()
+      setNextWithdrawalDate(date)
+    } catch (err) {
+      console.error('Error fetching withdrawal date:', err)
+    }
+  }
 
   const fetchData = async () => {
     try {
@@ -144,6 +184,10 @@ export default function WithdrawalPage() {
   const hasBankDetails = profile?.bank_name && profile?.account_number && profile?.account_name
   const canWithdraw = hasBankDetails && (profile?.balance || 0) >= config.MIN_WITHDRAWAL
   const hasPendingWithdrawal = withdrawals.some(w => w.status === 'pending')
+  
+  // Check if withdrawal date has passed
+  const isWithdrawalOpen = nextWithdrawalDate ? new Date(nextWithdrawalDate) <= new Date() : true
+  const canRequestWithdrawal = canWithdraw && isWithdrawalOpen && !hasPendingWithdrawal
 
   if (loading) {
     return (
@@ -165,6 +209,54 @@ export default function WithdrawalPage() {
         </div>
 
         <div className="space-y-6">
+          {/* Withdrawal Date Countdown Card */}
+          {nextWithdrawalDate && !isWithdrawalOpen && (
+            <Card className="border-2 border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-900/20">
+              <CardContent className="p-6">
+                <div className="flex items-start gap-3">
+                  <Calendar className="h-6 w-6 flex-shrink-0 text-red-600 dark:text-red-400" />
+                  <div className="flex-1">
+                    <h3 className="font-semibold text-red-900 dark:text-red-100">
+                      Withdrawals Currently Closed
+                    </h3>
+                    <p className="mt-1 text-sm text-red-800 dark:text-red-200">
+                      Next withdrawal date: {new Date(nextWithdrawalDate).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </p>
+                    <div className="mt-3 rounded-lg bg-red-100 p-3 dark:bg-red-950">
+                      <p className="text-center text-lg font-bold text-red-900 dark:text-red-100">
+                        {timeRemaining}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {nextWithdrawalDate && isWithdrawalOpen && (
+            <Card className="border-2 border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-900/20">
+              <CardContent className="p-6">
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="h-6 w-6 flex-shrink-0 text-green-600 dark:text-green-400" />
+                  <div>
+                    <h3 className="font-semibold text-green-900 dark:text-green-100">
+                      Withdrawals Are Open!
+                    </h3>
+                    <p className="mt-1 text-sm text-green-800 dark:text-green-200">
+                      You can now request withdrawals. Submit your request below.
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Balance Card */}
           <Card className="border-2 border-indigo-200 bg-gradient-to-br from-indigo-50 to-purple-50 dark:border-indigo-800 dark:from-indigo-950 dark:to-purple-950">
             <CardHeader>
@@ -254,7 +346,7 @@ export default function WithdrawalPage() {
                       value={withdrawalAmount}
                       onChange={(e) => setWithdrawalAmount(e.target.value)}
                       placeholder={config.MIN_WITHDRAWAL.toLocaleString()}
-                      disabled={!canWithdraw || hasPendingWithdrawal}
+                      disabled={!canRequestWithdrawal}
                       className="block w-full rounded-lg border-0 py-3 pl-8 pr-3 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-indigo-600 disabled:cursor-not-allowed disabled:bg-gray-100 dark:bg-gray-800 dark:text-white dark:ring-gray-700 dark:disabled:bg-gray-900 sm:text-sm sm:leading-6"
                     />
                   </div>
@@ -279,11 +371,17 @@ export default function WithdrawalPage() {
                 {/* Submit Button */}
                 <Button
                   onClick={handleWithdrawalRequest}
-                  disabled={!canWithdraw || hasPendingWithdrawal || submitting}
+                  disabled={!canRequestWithdrawal || submitting}
                   className="w-full"
                 >
                   {submitting ? 'Processing...' : 'Request Withdrawal'}
                 </Button>
+
+                {!isWithdrawalOpen && (
+                  <p className="text-center text-sm text-red-600 dark:text-red-400">
+                    Withdrawals are closed. Wait for the next withdrawal date.
+                  </p>
+                )}
 
                 {hasPendingWithdrawal && (
                   <p className="text-center text-sm text-amber-600 dark:text-amber-400">
@@ -291,7 +389,7 @@ export default function WithdrawalPage() {
                   </p>
                 )}
 
-                {!canWithdraw && !hasPendingWithdrawal && (
+                {isWithdrawalOpen && !canWithdraw && !hasPendingWithdrawal && (
                   <p className="text-center text-sm text-gray-600 dark:text-gray-400">
                     Balance must be at least {formatNaira(config.MIN_WITHDRAWAL)} to withdraw
                   </p>
