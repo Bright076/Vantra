@@ -59,6 +59,7 @@ interface FeePayment {
   status: 'pending' | 'confirmed' | 'rejected'
   fee_amount: number
   paid_at: string
+  rejection_reason: string | null
 }
 
 export default function WithdrawalPage() {
