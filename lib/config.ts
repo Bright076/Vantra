@@ -27,7 +27,7 @@ export const config = {
   /**
    * Minimum balance required to request withdrawal (in Naira)
    */
-  MIN_WITHDRAWAL: 50000,
+  MIN_WITHDRAWAL: 10000,
 
   /**
    * Number of users shown on leaderboard

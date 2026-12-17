@@ -278,8 +278,8 @@ export default function WithdrawalPage() {
   const canWithdraw = hasBankDetails && (profile?.balance || 0) >= config.MIN_WITHDRAWAL
   const hasPendingWithdrawal = withdrawals.some(w => w.status === 'pending')
   
-  // Check if withdrawal date has passed
-  const isWithdrawalOpen = nextWithdrawalDate ? new Date(nextWithdrawalDate) <= new Date() : true
+  // Check if withdrawal date has passed (if no date set, block withdrawals)
+  const isWithdrawalOpen = nextWithdrawalDate ? new Date(nextWithdrawalDate) <= new Date() : false
   const canRequestWithdrawal = canWithdraw && isWithdrawalOpen && !hasPendingWithdrawal
 
   if (loading) {
@@ -302,47 +302,63 @@ export default function WithdrawalPage() {
         </div>
 
         <div className="space-y-6">
-          {/* Withdrawal Date Countdown Card */}
-          {nextWithdrawalDate && !isWithdrawalOpen && (
-            <Card className="border-2 border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-900/20">
-              <CardContent className="p-6">
-                <div className="flex items-start gap-3">
-                  <Calendar className="h-6 w-6 flex-shrink-0 text-red-600 dark:text-red-400" />
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-red-900 dark:text-red-100">
-                      Withdrawals Currently Closed
-                    </h3>
-                    <p className="mt-1 text-sm text-red-800 dark:text-red-200">
-                      Next withdrawal date: {new Date(nextWithdrawalDate).toLocaleDateString('en-US', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </p>
-                    <div className="mt-3 rounded-lg bg-red-100 p-3 dark:bg-red-950">
-                      <p className="text-center text-lg font-bold text-red-900 dark:text-red-100">
-                        {timeRemaining}
+          {/* Withdrawal Date Countdown Card - ALWAYS SHOW */}
+          {nextWithdrawalDate ? (
+            !isWithdrawalOpen ? (
+              <Card className="border-2 border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-900/20">
+                <CardContent className="p-6">
+                  <div className="flex items-start gap-3">
+                    <Calendar className="h-6 w-6 flex-shrink-0 text-red-600 dark:text-red-400" />
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-red-900 dark:text-red-100">
+                        Withdrawals Currently Closed
+                      </h3>
+                      <p className="mt-1 text-sm text-red-800 dark:text-red-200">
+                        Next withdrawal date: {new Date(nextWithdrawalDate).toLocaleDateString('en-US', {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </p>
+                      <div className="mt-3 rounded-lg bg-red-100 p-3 dark:bg-red-950">
+                        <p className="text-center text-lg font-bold text-red-900 dark:text-red-100">
+                          {timeRemaining}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              <Card className="border-2 border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-900/20">
+                <CardContent className="p-6">
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="h-6 w-6 flex-shrink-0 text-green-600 dark:text-green-400" />
+                    <div>
+                      <h3 className="font-semibold text-green-900 dark:text-green-100">
+                        Withdrawals Are Open!
+                      </h3>
+                      <p className="mt-1 text-sm text-green-800 dark:text-green-200">
+                        You can now request withdrawals. Submit your request below.
                       </p>
                     </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {nextWithdrawalDate && isWithdrawalOpen && (
-            <Card className="border-2 border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-900/20">
+                </CardContent>
+              </Card>
+            )
+          ) : (
+            <Card className="border-2 border-yellow-200 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-900/20">
               <CardContent className="p-6">
                 <div className="flex items-start gap-3">
-                  <CheckCircle2 className="h-6 w-6 flex-shrink-0 text-green-600 dark:text-green-400" />
+                  <AlertCircle className="h-6 w-6 flex-shrink-0 text-yellow-600 dark:text-yellow-400" />
                   <div>
-                    <h3 className="font-semibold text-green-900 dark:text-green-100">
-                      Withdrawals Are Open!
+                    <h3 className="font-semibold text-yellow-900 dark:text-yellow-100">
+                      Withdrawal Date Not Set
                     </h3>
-                    <p className="mt-1 text-sm text-green-800 dark:text-green-200">
-                      You can now request withdrawals. Submit your request below.
+                    <p className="mt-1 text-sm text-yellow-800 dark:text-yellow-200">
+                      The admin has not yet set the next withdrawal date. Please check back later.
                     </p>
                   </div>
                 </div>
@@ -580,9 +596,15 @@ export default function WithdrawalPage() {
                   {submitting ? 'Processing...' : 'Request Withdrawal'}
                 </Button>
 
-                {!isWithdrawalOpen && (
+                {!nextWithdrawalDate && (
                   <p className="text-center text-sm text-red-600 dark:text-red-400">
-                    Withdrawals are closed. Wait for the next withdrawal date.
+                    Withdrawal date has not been set by admin yet.
+                  </p>
+                )}
+
+                {nextWithdrawalDate && !isWithdrawalOpen && (
+                  <p className="text-center text-sm text-red-600 dark:text-red-400">
+                    Withdrawals are closed. Wait for the countdown to end.
                   </p>
                 )}
 
