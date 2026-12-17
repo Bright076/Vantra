@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getServiceClient } from '@/lib/supabase/service'
 import { revalidatePath } from 'next/cache'
+import { unstable_noStore as noStore } from 'next/cache'
 
 interface WithdrawalDateResult {
   success: boolean
@@ -12,14 +13,19 @@ interface WithdrawalDateResult {
 
 /**
  * Get the next withdrawal date
+ * Uses noStore to prevent caching issues
  */
 export async function getWithdrawalDate(): Promise<string | null> {
-  const supabase = await createClient()
+  // Disable caching for this function
+  noStore()
+  
+  // Use service client to avoid auth-related caching
+  const serviceClient = getServiceClient()
 
   try {
     console.log('🔍 Server: Fetching withdrawal date from database...')
     
-    const { data, error } = await supabase
+    const { data, error } = await serviceClient
       .from('withdrawal_settings')
       .select('next_withdrawal_date')
       .single()
@@ -124,8 +130,10 @@ export async function updateWithdrawalDate(newDate: string): Promise<WithdrawalD
       return { success: false, message: 'Failed to update withdrawal date' }
     }
 
+    // Revalidate all relevant paths to clear cache
     revalidatePath('/admin')
     revalidatePath('/withdrawal')
+    revalidatePath('/', 'layout')
 
     return {
       success: true,
