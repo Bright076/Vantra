@@ -17,19 +17,27 @@ export async function getWithdrawalDate(): Promise<string | null> {
   const supabase = await createClient()
 
   try {
+    console.log('🔍 Server: Fetching withdrawal date from database...')
+    
     const { data, error } = await supabase
       .from('withdrawal_settings')
       .select('next_withdrawal_date')
       .single()
 
-    if (error || !data) {
-      console.error('Error fetching withdrawal date:', error)
+    if (error) {
+      console.error('❌ Server: Error fetching withdrawal date:', error)
       return null
     }
 
+    if (!data) {
+      console.log('⚠️ Server: No withdrawal settings found in database')
+      return null
+    }
+
+    console.log('✅ Server: Withdrawal date fetched successfully:', data.next_withdrawal_date)
     return data.next_withdrawal_date
   } catch (error) {
-    console.error('Error getting withdrawal date:', error)
+    console.error('❌ Server: Exception getting withdrawal date:', error)
     return null
   }
 }

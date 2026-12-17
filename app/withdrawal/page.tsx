@@ -114,10 +114,12 @@ export default function WithdrawalPage() {
 
   const fetchWithdrawalDate = async () => {
     try {
+      console.log('🔍 Fetching withdrawal date...')
       const date = await getWithdrawalDate()
+      console.log('📅 Withdrawal date received:', date)
       setNextWithdrawalDate(date)
     } catch (err) {
-      console.error('Error fetching withdrawal date:', err)
+      console.error('❌ Error fetching withdrawal date:', err)
     }
   }
 
